@@ -8,7 +8,7 @@ permissions:
   contents: write
 
 jobs:
-  w9settings:
+  w5term:
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -19,6 +19,12 @@ jobs:
           New-Item -ItemType Directory -Force C:\rec | Out-Null
           Copy-Item scripts\*.ps1 C:\rec\
           (Get-CimInstance Win32_OperatingSystem).Caption | Out-File C:\rec\notes.txt -Encoding ascii
+      - name: Hidden pre-uninstall so installs are real
+        shell: pwsh
+        run: |
+          winget uninstall --id Google.Chrome -e --disable-interactivity --accept-source-agreements | Out-File C:\rec\notes.txt -Append
+          winget uninstall --id 7zip.7zip -e --disable-interactivity --accept-source-agreements | Out-File C:\rec\notes.txt -Append
+          "pre-uninstall done" | Out-File C:\rec\notes.txt -Append
       - name: Set 1920x1080
         shell: pwsh
         run: |
@@ -27,150 +33,48 @@ jobs:
       - name: Install ffmpeg
         shell: pwsh
         run: choco install ffmpeg --no-progress -y
-      - name: Hide console and start recording
+      - name: Hide console and launch typing demo
         shell: pwsh
         run: |
           (New-Object -ComObject Shell.Application).MinimizeAll()
           Start-Sleep -Seconds 1
-          Start-Process -FilePath ffmpeg -ArgumentList '-y','-f','gdigrab','-framerate','30','-video_size','1920x1080','-i','desktop','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','C:\rec\demo.mkv' -WindowStyle Hidden
-          "recording started $(Get-Date -Format o)" | Out-File C:\rec\notes.txt -Append
-      - name: Run Storage Sense UI demo
-        shell: pwsh
-        continue-on-error: true
-        run: powershell -ExecutionPolicy Bypass -File scripts\settings-sense.ps1
-      - name: Finish recording
-        if: always()
-        shell: pwsh
-        run: |
-          powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
-          Get-Process -Name ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Sleep -Seconds 4
-          if (Test-Path C:\rec\demo.mkv) {
-            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w9-storagesense.mp4 | Out-Null
-            (Get-Item C:\rec\demo.mkv).Length | Out-File C:\rec\notes.txt -Append
-          }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: w9-final
-          path: |
-            C:\rec\w9-storagesense.mp4
-            C:\rec\progress.txt
-            C:\rec\notes.txt
-            C:\rec\w9-01-storage-page.png
-            C:\rec\w9-02-storagesense-page.png
-            C:\rec\w9-03-configured.png
-            C:\rec\w9-04-after-run.png
-            C:\rec\w9-05-storage-after.png
-            C:\rec\final.png
-            C:\rec\elements-storage.txt
-            C:\rec\elements-sense.txt
-            C:\rec\elements-configured.txt
-            C:\rec\topwindows.txt
-            C:\rec\oobe-after.png
-          if-no-files-found: warn
-      - name: Push branch
-        if: always()
-        shell: pwsh
-        run: |
-          git config user.email "recorder@tricktechtok.example"
-          git config user.name "screen-recorder"
-          git checkout -B recordings-w9
-          git rm -rq --cached . 2>$null | Out-Null
-          New-Item -ItemType Directory -Force rec | Out-Null
-          foreach ($f in 'w9-storagesense.mp4','w9-01-storage-page.png','w9-02-storagesense-page.png','w9-03-configured.png','w9-04-after-run.png','w9-05-storage-after.png','final.png','progress.txt','notes.txt') {
-            if (Test-Path "C:\rec\$f") { Copy-Item "C:\rec\$f" "rec\$f" }
-          }
-          git add -A
-          git commit -q -m "w9 run $env:GITHUB_RUN_NUMBER" | Out-Null
-          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" recordings-w9
-          echo pushed
-
-  w11term:
-    runs-on: windows-11-arm
-    timeout-minutes: 25
-    env:
-      DEMO_PACKAGES: Google.Chrome,7zip.7zip,Notepad++.Notepad++
-      DEMO_EXPORTIMPORT: '0'
-    steps:
-      - uses: actions/checkout@v4
-      - name: Prep
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force C:\rec | Out-Null
-          Copy-Item scripts\*.ps1 C:\rec\
-          (Get-CimInstance Win32_OperatingSystem).Caption | Out-File C:\rec\notes.txt -Encoding ascii
-      - name: Install winget manually
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force C:\inst | Out-Null
-          curl.exe -L -s -o C:\inst\winget.msixbundle https://github.com/microsoft/winget-cli/releases/latest/download/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle
-          try { Add-AppxPackage C:\inst\winget.msixbundle -ErrorAction Stop; "winget bundle installed" | Out-File C:\rec\notes.txt -Append }
-          catch { "winget install FAILED: $($_.Exception.Message)" | Out-File C:\rec\notes.txt -Append }
-          $wg = Get-Command winget.exe -ErrorAction SilentlyContinue
-          if ($wg) { "winget available: $($wg.Source)" | Out-File C:\rec\notes.txt -Append } else { "winget STILL NOT FOUND" | Out-File C:\rec\notes.txt -Append }
-      - name: Kill OOBE overlay
-        shell: pwsh
-        run: |
-          "processes with windows:" | Out-File C:\rec\notes.txt -Append
-          Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object ProcessName,Id,MainWindowTitle | Format-Table | Out-String | Out-File C:\rec\notes.txt -Append
-          Get-Process | Where-Object { $_.ProcessName -match 'oobe|msoobe|UserOOBE' } | Select-Object ProcessName,Id | Format-Table | Out-String | Out-File C:\rec\notes.txt -Append
-          Get-Process | Where-Object { $_.ProcessName -match 'oobe|msoobe|UserOOBE' } | Stop-Process -Force -ErrorAction SilentlyContinue
-          Start-Sleep -Seconds 3
-          "after kill:" | Out-File C:\rec\notes.txt -Append
-          Get-Process | Where-Object { $_.ProcessName -match 'oobe|msoobe|UserOOBE' } | Select-Object ProcessName,Id | Format-Table | Out-String | Out-File C:\rec\notes.txt -Append
-      - name: Set 1920x1080
-        shell: pwsh
-        run: powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
-      - name: Install ffmpeg
-        shell: pwsh
-        run: choco install ffmpeg --no-progress -y
-      - name: Dismiss OOBE
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-          $AE = [System.Windows.Automation.AutomationElement]
-          "all processes:" | Out-File C:\rec\notes.txt -Append
-          Get-Process -IncludeUserName -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'oobe|cloud|broker|shell|experience|account' } | Select-Object ProcessName,Id,UserName | Format-Table | Out-String | Out-File C:\rec\notes.txt -Append
-          Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'CloudExperienceHost|UserOOBEBroker|msoobe|OOBE' } | ForEach-Object {
-            try { Stop-Process -Id $_.Id -Force -ErrorAction Stop; "killed $($_.ProcessName) ($($_.Id))" | Out-File C:\rec\notes.txt -Append }
-            catch { "kill failed $($_.ProcessName): $($_.Exception.Message)" | Out-File C:\rec\notes.txt -Append }
-          }
-          Start-Sleep -Seconds 4
-          for ($i = 0; $i -lt 3; $i++) {
-            $next = $AE::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Subtree, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, 'Next')))
-            if ($next) {
-              try { $next.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); "clicked Next (pass $i)" | Out-File C:\rec\notes.txt -Append }
-              catch { "Next invoke failed (pass $i)" | Out-File C:\rec\notes.txt -Append }
-              Start-Sleep -Seconds 5
-            } else { "no Next button (pass $i)" | Out-File C:\rec\notes.txt -Append; break }
-          }
-          powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\oobe-after.png
-      - name: Hide console and launch demo
-        shell: pwsh
-        run: |
-          (New-Object -ComObject Shell.Application).MinimizeAll()
-          Start-Sleep -Seconds 1
-          $wtexe = Get-ChildItem 'C:\Program Files\WindowsApps\Microsoft.WindowsTerminal_*_arm64__8wekyb3d8bbwe\wt.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
-          if (-not $wtexe) { $wtexe = (Get-Command wt.exe -ErrorAction SilentlyContinue).Source }
-          if ($wtexe) { Start-Process $wtexe -ArgumentList '-M','powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-common.ps1' }
-          else { "wt.exe NOT FOUND - conhost fallback" | Out-File C:\rec\notes.txt -Append; Start-Process powershell -ArgumentList '-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-common.ps1' }
+          Start-Process wt.exe -ArgumentList '-M','powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\type-demo.ps1'
           Start-Sleep -Seconds 8
       - name: Start recording
         shell: pwsh
         run: |
           Start-Process -FilePath ffmpeg -ArgumentList '-y','-f','gdigrab','-framerate','30','-video_size','1920x1080','-i','desktop','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','C:\rec\demo.mkv' -WindowStyle Hidden
           "recording started $(Get-Date -Format o)" | Out-File C:\rec\notes.txt -Append
-      - name: Early screenshot
+      - name: Early screenshot and upload
         shell: pwsh
         run: |
-          Start-Sleep -Seconds 20
+          Start-Sleep -Seconds 25
           powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\early.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: w5-early
+          path: C:\rec\early.png
+          if-no-files-found: warn
       - name: Wait for demo and finish
         shell: pwsh
         run: |
-          $deadline = (Get-Date).AddSeconds(420)
+          $deadline = (Get-Date).AddSeconds(600)
+          $mid = $false
+          $importSeen = $null
           while ((Get-Date) -lt $deadline) {
             if (Test-Path C:\rec\done-winget.marker) { break }
+            if (-not $mid -and (Get-Date) -gt $deadline.AddSeconds(-300)) {
+              powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\mid.png
+              $mid = $true
+            }
+            if (-not $importSeen -and (Test-Path C:\rec\progress.txt)) {
+              if (Select-String -Path C:\rec\progress.txt -Pattern 'cat done' -Quiet) { $importSeen = Get-Date; "import phase started $(Get-Date -Format o)" | Out-File C:\rec\notes.txt -Append }
+            }
+            if ($importSeen -and ((Get-Date) - $importSeen).TotalSeconds -gt 100) {
+              Get-Process -Name winget -ErrorAction SilentlyContinue | Stop-Process -Force
+              "import winget killed at 100s cap" | Out-File C:\rec\notes.txt -Append
+              $importSeen = $null
+            }
             Start-Sleep -Seconds 5
           }
           if (Test-Path C:\rec\done-winget.marker) { "demo completed" | Out-File C:\rec\notes.txt -Append } else { "demo TIMED OUT" | Out-File C:\rec\notes.txt -Append }
@@ -178,24 +82,19 @@ jobs:
           Get-Process -Name ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep -Seconds 4
           if (Test-Path C:\rec\demo.mkv) {
-            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w11-terminal-demo.mp4 | Out-Null
+            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w5-terminal-demo.mp4 | Out-Null
             (Get-Item C:\rec\demo.mkv).Length | Out-File C:\rec\notes.txt -Append
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: w11-final
+          name: w5-final
           path: |
-            C:\rec\w11-terminal-demo.mp4
+            C:\rec\w5-terminal-demo.mp4
             C:\rec\demo-log.txt
             C:\rec\progress.txt
             C:\rec\notes.txt
-            C:\rec\early.png
+            C:\rec\mid.png
             C:\rec\final.png
-            C:\rec\elements-storage.txt
-            C:\rec\elements-sense.txt
-            C:\rec\elements-configured.txt
-            C:\rec\topwindows.txt
-            C:\rec\oobe-after.png
           if-no-files-found: warn
       - name: Push branch
         if: always()
@@ -203,13 +102,14 @@ jobs:
         run: |
           git config user.email "recorder@tricktechtok.example"
           git config user.name "screen-recorder"
-          git checkout -B recordings-w11
+          git checkout -B recordings-w5
           git rm -rq --cached . 2>$null | Out-Null
           New-Item -ItemType Directory -Force rec | Out-Null
-          foreach ($f in 'w11-terminal-demo.mp4','early.png','final.png','demo-log.txt','progress.txt','notes.txt') {
+          foreach ($f in 'w5-terminal-demo.mp4','early.png','mid.png','final.png','demo-log.txt','progress.txt','notes.txt') {
             if (Test-Path "C:\rec\$f") { Copy-Item "C:\rec\$f" "rec\$f" }
           }
           git add -A
-          git commit -q -m "w11 run $env:GITHUB_RUN_NUMBER" | Out-Null
-          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" recordings-w11
+          git commit -q -m "w5 run $env:GITHUB_RUN_NUMBER" | Out-Null
+          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" recordings-w5
           echo pushed
+
