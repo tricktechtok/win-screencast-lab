@@ -5,12 +5,12 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  w5import:
+  w9v2:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Prep
@@ -19,7 +19,176 @@ jobs:
           New-Item -ItemType Directory -Force C:\rec | Out-Null
           Copy-Item scripts\*.ps1 C:\rec\
           (Get-CimInstance Win32_OperatingSystem).Caption | Out-File C:\rec\notes.txt -Encoding ascii
-      - name: Hidden prep - 3-app manifest and uninstall
+      - name: Hidden prep - junk in temp and recycle bin
+        shell: pwsh
+        run: |
+          $free = (Get-PSDrive C).Free
+          "free-before-junk: $([math]::Round($free/1GB,2)) GB" | Out-File C:\rec\junk.txt -Encoding ascii
+          1..3 | ForEach-Object {
+            $p = Join-Path $env:TEMP "junk-$_.bin"
+            fsutil file createnew $p 700000000 | Out-Null
+            $f = Get-Item $p
+            $f.CreationTime = (Get-Date).AddDays(-45)
+            $f.LastWriteTime = (Get-Date).AddDays(-45)
+          }
+          1..2 | ForEach-Object {
+            $p = "C:\Windows\Temp\sysjunk-$_.bin"
+            fsutil file createnew $p 350000000 | Out-Null
+            $f = Get-Item $p
+            $f.CreationTime = (Get-Date).AddDays(-45)
+            $f.LastWriteTime = (Get-Date).AddDays(-45)
+          }
+          New-Item -ItemType Directory -Force C:\rbjunk | Out-Null
+          1..2 | ForEach-Object { fsutil file createnew "C:\rbjunk\rb-$_.bin" 300000000 | Out-Null }
+          Add-Type -AssemblyName Microsoft.VisualBasic
+          Get-ChildItem C:\rbjunk\*.bin | ForEach-Object {
+            [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($_.FullName,'OnlyErrorDialogs','SendToRecycleBin')
+          }
+          $after = (Get-PSDrive C).Free
+          "free-after-junk: $([math]::Round($after/1GB,2)) GB" | Out-File C:\rec\junk.txt -Append -Encoding ascii
+          $t = (Get-ChildItem $env:TEMP\junk-*.bin -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+          "temp junk in user temp: $([math]::Round($t/1MB,0)) MB" | Out-File C:\rec\junk.txt -Append -Encoding ascii
+          exit 0
+      - name: Set 1920x1080
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
+      - name: Install ffmpeg
+        shell: pwsh
+        run: choco install ffmpeg --no-progress -y
+      - name: Launch Settings automation hidden
+        shell: pwsh
+        run: |
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\w9v2.ps1'
+          $deadline = (Get-Date).AddSeconds(180)
+          while (-not (Test-Path C:\rec\ui-ready.marker) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+          if (Test-Path C:\rec\ui-ready.marker) { "ui ready" | Out-File C:\rec\notes.txt -Append } else { "UI NOT READY" | Out-File C:\rec\notes.txt -Append }
+      - name: Start recording
+        shell: pwsh
+        run: |
+          Start-Process -FilePath ffmpeg -ArgumentList '-y','-f','gdigrab','-framerate','30','-video_size','1920x1080','-i','desktop','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','C:\rec\demo.mkv' -WindowStyle Hidden
+          Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff' | Out-File C:\rec\recstart.txt -Encoding ascii
+          Start-Sleep -Seconds 3
+          'go' | Out-File C:\rec\go.marker -Encoding ascii
+      - name: Wait for demo and finish
+        shell: pwsh
+        run: |
+          $deadline = (Get-Date).AddSeconds(600)
+          while ((Get-Date) -lt $deadline) {
+            if (Test-Path C:\rec\done.marker) { break }
+            Start-Sleep -Seconds 5
+          }
+          if (Test-Path C:\rec\done.marker) { "demo completed" | Out-File C:\rec\notes.txt -Append } else { "demo TIMED OUT" | Out-File C:\rec\notes.txt -Append }
+          powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
+          Get-Process -Name ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 4
+          if (Test-Path C:\rec\demo.mkv) {
+            (Get-Item C:\rec\demo.mkv).Length | Out-File C:\rec\notes.txt -Append
+            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w9v2-full.mp4 | Out-Null
+            powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w9v2'
+          }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: w9v2
+          path: |
+            C:\rec\w9v2-*.mp4
+            C:\rec\*.png
+            C:\rec\notes.txt
+            C:\rec\progress.txt
+            C:\rec\junk.txt
+            C:\rec\beats.txt
+            C:\rec\cutlog.txt
+            C:\rec\elements-*.txt
+          if-no-files-found: warn
+
+  w5type2:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prep
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\rec | Out-Null
+          Copy-Item scripts\*.ps1 C:\rec\
+          (Get-CimInstance Win32_OperatingSystem).Caption | Out-File C:\rec\notes.txt -Encoding ascii
+      - name: Hidden prep - uninstall the three apps
+        shell: pwsh
+        run: |
+          winget uninstall --id Google.Chrome -e --disable-interactivity --accept-source-agreements | Out-Null
+          winget uninstall --id 7zip.7zip -e --disable-interactivity --accept-source-agreements | Out-Null
+          winget uninstall --id VideoLAN.VLC -e --disable-interactivity --accept-source-agreements | Out-Null
+          "pre-uninstall done" | Out-File C:\rec\notes.txt -Append
+          exit 0
+      - name: Set 1920x1080
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
+      - name: Install ffmpeg
+        shell: pwsh
+        run: choco install ffmpeg --no-progress -y
+      - name: Launch typing demo and wait for prompt
+        shell: pwsh
+        run: |
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          Start-Sleep -Seconds 1
+          Start-Process wt.exe -ArgumentList '-M','powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\w5type2.ps1'
+          $deadline = (Get-Date).AddSeconds(150)
+          while (-not (Test-Path C:\rec\ui-ready.marker) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+          if (Test-Path C:\rec\ui-ready.marker) { "prompt ready" | Out-File C:\rec\notes.txt -Append } else { "PROMPT NOT READY" | Out-File C:\rec\notes.txt -Append }
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\hide-installers.ps1','-Seconds','900'
+          Start-Sleep -Seconds 2
+      - name: Start recording at prompt
+        shell: pwsh
+        run: |
+          Start-Process -FilePath ffmpeg -ArgumentList '-y','-f','gdigrab','-framerate','30','-video_size','1920x1080','-i','desktop','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','C:\rec\demo.mkv' -WindowStyle Hidden
+          Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff' | Out-File C:\rec\recstart.txt -Encoding ascii
+          Start-Sleep -Seconds 4
+          'go' | Out-File C:\rec\go.marker -Encoding ascii
+      - name: Wait for demo and finish
+        shell: pwsh
+        run: |
+          $deadline = (Get-Date).AddSeconds(600)
+          while ((Get-Date) -lt $deadline) {
+            if (Test-Path C:\rec\done.marker) { break }
+            Start-Sleep -Seconds 5
+          }
+          if (Test-Path C:\rec\done.marker) { "demo completed" | Out-File C:\rec\notes.txt -Append } else { "demo TIMED OUT" | Out-File C:\rec\notes.txt -Append }
+          powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
+          Get-Process -Name ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 4
+          if (Test-Path C:\rec\demo.mkv) {
+            (Get-Item C:\rec\demo.mkv).Length | Out-File C:\rec\notes.txt -Append
+            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w5type2-full.mp4 | Out-Null
+            powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w5type2'
+          }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: w5type2
+          path: |
+            C:\rec\w5type2-*.mp4
+            C:\rec\*.png
+            C:\rec\notes.txt
+            C:\rec\progress.txt
+            C:\rec\beats.txt
+            C:\rec\cutlog.txt
+            C:\rec\demo-log.txt
+          if-no-files-found: warn
+
+  w5imp2:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prep
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\rec | Out-Null
+          Copy-Item scripts\*.ps1 C:\rec\
+          (Get-CimInstance Win32_OperatingSystem).Caption | Out-File C:\rec\notes.txt -Encoding ascii
+      - name: Hidden prep - manifest and uninstall
         shell: pwsh
         run: |
           $json = '{"$schema":"https://aka.ms/winget-packages.schema.2.0.json","CreationDate":"2026-12-05T00:00:00.000-00:00","Sources":[{"Packages":[{"PackageIdentifier":"Google.Chrome"},{"PackageIdentifier":"7zip.7zip"},{"PackageIdentifier":"VideoLAN.VLC"}],"SourceDetails":{"Argument":"https://cdn.winget.microsoft.com/cache","Identifier":"Microsoft.Winget.Source_8wekyb3d8bbwe","Name":"winget","Type":"Microsoft.PreIndexed.Package"}}],"WinGetVersion":"1.12.350"}'
@@ -32,62 +201,55 @@ jobs:
       - name: Set 1920x1080
         shell: pwsh
         run: |
-          Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          Start-Sleep -Seconds 2
+          powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
       - name: Install ffmpeg
         shell: pwsh
         run: choco install ffmpeg --no-progress -y
-      - name: Hide console and launch typing demo
+      - name: Launch import demo and wait for prompt
         shell: pwsh
         run: |
           (New-Object -ComObject Shell.Application).MinimizeAll()
           Start-Sleep -Seconds 1
-          Start-Process wt.exe -ArgumentList '-M','powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\type-import.ps1'
-          Start-Sleep -Seconds 8
-      - name: Start recording
+          Start-Process wt.exe -ArgumentList '-M','powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\w5imp2.ps1'
+          $deadline = (Get-Date).AddSeconds(150)
+          while (-not (Test-Path C:\rec\ui-ready.marker) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+          if (Test-Path C:\rec\ui-ready.marker) { "prompt ready" | Out-File C:\rec\notes.txt -Append } else { "PROMPT NOT READY" | Out-File C:\rec\notes.txt -Append }
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\hide-installers.ps1','-Seconds','900'
+          Start-Sleep -Seconds 2
+      - name: Start recording at prompt
         shell: pwsh
         run: |
           Start-Process -FilePath ffmpeg -ArgumentList '-y','-f','gdigrab','-framerate','30','-video_size','1920x1080','-i','desktop','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','C:\rec\demo.mkv' -WindowStyle Hidden
-          "recording started $(Get-Date -Format o)" | Out-File C:\rec\notes.txt -Append
+          Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff' | Out-File C:\rec\recstart.txt -Encoding ascii
+          Start-Sleep -Seconds 4
+          'go' | Out-File C:\rec\go.marker -Encoding ascii
       - name: Wait for demo and finish
         shell: pwsh
         run: |
-          $deadline = (Get-Date).AddSeconds(420)
+          $deadline = (Get-Date).AddSeconds(600)
           while ((Get-Date) -lt $deadline) {
-            if (Test-Path C:\rec\done-winget.marker) { break }
+            if (Test-Path C:\rec\done.marker) { break }
             Start-Sleep -Seconds 5
           }
-          if (Test-Path C:\rec\done-winget.marker) { "demo completed" | Out-File C:\rec\notes.txt -Append } else { "demo TIMED OUT" | Out-File C:\rec\notes.txt -Append }
+          if (Test-Path C:\rec\done.marker) { "demo completed" | Out-File C:\rec\notes.txt -Append } else { "demo TIMED OUT" | Out-File C:\rec\notes.txt -Append }
           powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
           Get-Process -Name ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep -Seconds 4
           if (Test-Path C:\rec\demo.mkv) {
-            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w5-import-clean.mp4 | Out-Null
             (Get-Item C:\rec\demo.mkv).Length | Out-File C:\rec\notes.txt -Append
+            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w5imp2-full.mp4 | Out-Null
+            powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w5imp2'
           }
+          exit 0
       - uses: actions/upload-artifact@v4
         with:
-          name: w5import-final
+          name: w5imp2
           path: |
-            C:\rec\w5-import-clean.mp4
-            C:\rec\demo-log.txt
-            C:\rec\progress.txt
+            C:\rec\w5imp2-*.mp4
+            C:\rec\*.png
             C:\rec\notes.txt
-            C:\rec\final.png
+            C:\rec\progress.txt
+            C:\rec\beats.txt
+            C:\rec\cutlog.txt
+            C:\rec\demo-log.txt
           if-no-files-found: warn
-      - name: Push branch
-        if: always()
-        shell: pwsh
-        run: |
-          git config user.email "recorder@tricktechtok.example"
-          git config user.name "screen-recorder"
-          git checkout -B recordings-w5import
-          git rm -rq --cached . 2>$null | Out-Null
-          New-Item -ItemType Directory -Force rec | Out-Null
-          foreach ($f in 'w5-import-clean.mp4','final.png','demo-log.txt','progress.txt','notes.txt') {
-            if (Test-Path "C:\rec\$f") { Copy-Item "C:\rec\$f" "rec\$f" }
-          }
-          git add -A
-          git commit -q -m "w5import run $env:GITHUB_RUN_NUMBER" | Out-Null
-          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" recordings-w5import
-          echo pushed
