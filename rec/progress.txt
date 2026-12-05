@@ -1,0 +1,22 @@
+20:22:46 open Settings (cold start lands on System home)
+20:22:48 home Storage row: invoked
+20:22:49 Storage page reached
+20:22:57 dumped 85 elements for storage
+20:22:57 open Storage Sense config via row label
+20:23:00 row label: clicked
+20:23:00 config page reached
+20:23:03 dumped 66 elements for sense
+20:23:03 toggle-pattern buttons on page: 1
+20:23:05 cycled off for visibility: toggled
+20:23:07 temp files: toggled
+20:23:08 combo present: Run Storage Sense
+20:23:08 combo present: Delete files in my recycle bin if they have been there for over:
+20:23:08 combo present: Delete files in my Downloads folder if they haven?t been opened for more than:
+20:23:10 set *Run Storage Sense* to *Every week*
+20:23:13 set *recycle bin* to *30 days*
+20:23:14 dumped 66 elements for configured
+20:23:14 run Storage Sense now
+20:23:14 run-now: invoked
+20:23:29 back to Storage page
+20:23:29 back: invoked
+20:23:31 settings demo DONE
