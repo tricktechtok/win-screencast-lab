@@ -7,17 +7,15 @@ permissions:
   contents: write
 
 jobs:
-  record:
+  record-terminal:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
       - name: Install ffmpeg
         shell: pwsh
-        run: |
-          choco install ffmpeg --no-progress -y
-          ffmpeg -version | Select-Object -First 1
+        run: choco install ffmpeg --no-progress -y
 
       - name: Record Terminal and winget demo
         shell: pwsh
@@ -33,26 +31,25 @@ jobs:
           Start-Sleep -Seconds 2
           if ($wt) {
             Start-Process wt.exe -ArgumentList 'powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-winget.ps1'
-            'wt' | Out-File C:\rec\term.kind
           } else {
-            $term = Start-Process powershell.exe -PassThru -ArgumentList '-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-winget.ps1'
-            $term.Id | Out-File C:\rec\term.pid
-            'conhost' | Out-File C:\rec\term.kind
+            Start-Process powershell.exe -ArgumentList '-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-winget.ps1'
           }
           Start-Sleep -Seconds 25
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          "VirtualScreen: $($vs.Width)x$($vs.Height)" | Out-File C:\rec\notes.txt -Append
           $bmp = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
           $g = [System.Drawing.Graphics]::FromImage($bmp)
           $g.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $bmp.Size)
           $bmp.Save('C:\rec\terminal-direct.png')
           $g.Dispose(); $bmp.Dispose()
           $elapsed = 0
-          while (-not (Test-Path C:\rec\done-winget.marker) -and $elapsed -lt 900) { Start-Sleep -Seconds 5; $elapsed += 5 }
+          while (-not (Test-Path C:\rec\done-winget.marker) -and $elapsed -lt 600) { Start-Sleep -Seconds 5; $elapsed += 5 }
           "wait: ${elapsed}s marker=$(Test-Path C:\rec\done-winget.marker)" | Out-File C:\rec\notes.txt -Append
           Start-Sleep -Seconds 4
           if (-not $ff.HasExited) { Stop-Process -Id $ff.Id -Force }
           Start-Sleep -Seconds 2
+          Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force
           if (Test-Path C:\rec\terminal-winget.mkv) {
             ffmpeg -y -i C:\rec\terminal-winget.mkv -c copy C:\rec\terminal-winget.mp4 2>&1 | Select-Object -Last 2 | Out-File C:\rec\notes.txt -Append
             ffmpeg -y -ss 10 -i C:\rec\terminal-winget.mkv -frames:v 1 C:\rec\frame-terminal-1.png 2>$null
@@ -61,18 +58,44 @@ jobs:
             "MKV NOT CREATED" | Out-File C:\rec\notes.txt -Append
           }
 
+      - name: Upload terminal recordings
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: recordings-terminal
+          path: C:\rec\
+          retention-days: 5
+          if-no-files-found: warn
+
+      - name: Push terminal recordings
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          git config user.name 'tricktechtok-ci'
+          git config user.email 'tricktechtok@users.noreply.github.com'
+          git checkout --orphan recordings-terminal
+          git rm -rf . 2>$null | Out-Null
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item C:\rec\* out\ -Force
+          git add out
+          git commit -m 'terminal recordings'
+          git push -f origin recordings-terminal
+
+  record-settings:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ffmpeg
+        shell: pwsh
+        run: choco install ffmpeg --no-progress -y
+
       - name: Record Settings Storage Sense attempt
         shell: pwsh
-        continue-on-error: true
         run: |
-          $kind = Get-Content C:\rec\term.kind -ErrorAction SilentlyContinue
-          if ($kind -eq 'wt') {
-            Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force
-          } else {
-            $tpid = Get-Content C:\rec\term.pid -ErrorAction SilentlyContinue
-            if ($tpid) { Stop-Process -Id ([int]$tpid) -Force -ErrorAction SilentlyContinue }
-          }
-          Start-Sleep -Seconds 2
+          New-Item -ItemType Directory -Force C:\rec | Out-Null
+          (Get-CimInstance Win32_OperatingSystem).Caption | Out-File C:\rec\notes.txt
           $ff = Start-Process ffmpeg -PassThru -WindowStyle Hidden -ArgumentList '-y','-f','gdigrab','-framerate','8','-i','desktop','-t','40','-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','C:\rec\settings-storagesense.mkv'
           Start-Sleep -Seconds 2
           Start-Process 'ms-settings:storagesense'
@@ -81,7 +104,6 @@ jobs:
           if ($sp) { "SystemSettings process: RUNNING" | Out-File C:\rec\notes.txt -Append } else { "SystemSettings process: NOT RUNNING (ms-settings:storagesense did not open)" | Out-File C:\rec\notes.txt -Append }
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
-          "VirtualScreen: $($vs.Width)x$($vs.Height)" | Out-File C:\rec\notes.txt -Append
           $bmp = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
           $g = [System.Drawing.Graphics]::FromImage($bmp)
           $g.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $bmp.Size)
@@ -95,25 +117,25 @@ jobs:
             ffmpeg -y -ss 12 -i C:\rec\settings-storagesense.mkv -frames:v 1 C:\rec\frame-settings-1.png 2>$null
           }
 
-      - name: Upload recordings as artifact
+      - name: Upload settings recordings
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: recordings
+          name: recordings-settings
           path: C:\rec\
           retention-days: 5
           if-no-files-found: warn
 
-      - name: Push recordings to recordings branch
+      - name: Push settings recordings
         if: ${{ always() }}
         shell: pwsh
         run: |
           git config user.name 'tricktechtok-ci'
           git config user.email 'tricktechtok@users.noreply.github.com'
-          git checkout --orphan recordings
+          git checkout --orphan recordings-settings
           git rm -rf . 2>$null | Out-Null
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item C:\rec\* out\ -Force
           git add out
-          git commit -m 'screen recordings'
-          git push -f origin recordings
+          git commit -m 'settings recordings'
+          git push -f origin recordings-settings
