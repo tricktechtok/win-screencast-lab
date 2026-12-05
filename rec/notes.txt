@@ -1,0 +1,7 @@
+runner os: Windows / image: win25-vs2026
+Microsoft Windows Server 2025 Datacenter
+res set via Set-DisplayResolution
+ffmpeg via choco
+recording started at 2026-12-05T19:30:23.3948094+00:00
+demo completed
+1048576
