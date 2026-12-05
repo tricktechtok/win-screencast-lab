@@ -36,7 +36,7 @@ function Settings-Window {
 }
 function Dump-Tree($tag) {
   $win = Settings-Window
-  if (-not $win) { Log "dump $tag: no settings window"; return }
+  if (-not $win) { Log "dump ${tag}: no settings window"; return }
   $all = $win.FindAll([System.Windows.Automation.TreeScope]::Subtree,
     [System.Windows.Automation.Condition]::TrueCondition)
   $i = 0

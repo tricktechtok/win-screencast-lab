@@ -29,7 +29,24 @@ try {
   Log 'export done'
   Type-Cmd 'type apps.json' { Get-Content apps.json }
   Log 'cat done'
-  Type-Cmd 'winget import -i apps.json' { winget import -i apps.json --accept-package-agreements --accept-source-agreements --disable-interactivity }
+  Type-Cmd 'winget import -i apps.json' {
+    $ip = Start-Process winget -ArgumentList 'import','-i','apps.json','--accept-package-agreements','--accept-source-agreements','--disable-interactivity' -RedirectStandardOutput C:\rec\import-out.txt -RedirectStandardError C:\rec\import-err.txt -NoNewWindow -PassThru
+    $shown = 0
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($sw.Elapsed.TotalSeconds -lt 100) {
+      if (Test-Path C:\rec\import-out.txt) {
+        $lines = Get-Content C:\rec\import-out.txt -ErrorAction SilentlyContinue
+        if ($lines) { for ($i = $shown; $i -lt $lines.Count; $i++) { Write-Host $lines[$i] }; $shown = $lines.Count }
+      }
+      if ($ip.HasExited) { break }
+      Start-Sleep -Seconds 2
+    }
+    if (-not $ip.HasExited) {
+      Stop-Process -Id $ip.Id -Force -ErrorAction SilentlyContinue
+      Write-Host ''
+      Write-Host 'Cancelling the import here for the demo: this manifest covers every package on the machine, so a full import would take a very long time.' -ForegroundColor Yellow
+    }
+  }
   Log 'import done'
   Write-Host 'All commands completed.' -ForegroundColor Green
 } finally {
