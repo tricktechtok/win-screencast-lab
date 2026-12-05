@@ -1,0 +1,2 @@
+Microsoft Windows Server 2025 Datacenter
+SystemSettings process: RUNNING
