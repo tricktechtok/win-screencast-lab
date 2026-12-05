@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  w5type2:
+  w6apps:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -19,13 +19,15 @@ jobs:
           New-Item -ItemType Directory -Force C:\rec | Out-Null
           Copy-Item scripts\*.ps1 C:\rec\
           (Get-CimInstance Win32_OperatingSystem).Caption | Out-File C:\rec\notes.txt -Encoding ascii
-      - name: Hidden prep - uninstall the three apps
+      - name: Hidden prep - install the three apps
         shell: pwsh
         run: |
-          winget uninstall --id Google.Chrome -e --disable-interactivity --accept-source-agreements | Out-Null
-          winget uninstall --id 7zip.7zip -e --disable-interactivity --accept-source-agreements | Out-Null
-          winget uninstall --id VideoLAN.VLC -e --disable-interactivity --accept-source-agreements | Out-Null
-          "pre-uninstall done" | Out-File C:\rec\notes.txt -Append
+          winget install --id Google.Chrome -e --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
+          winget install --id 7zip.7zip -e --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
+          winget install --id VideoLAN.VLC -e --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
+          winget list --id Google.Chrome --accept-source-agreements | Out-File C:\rec\notes.txt -Append
+          winget list --id 7zip.7zip --accept-source-agreements | Out-File C:\rec\notes.txt -Append
+          winget list --id VideoLAN.VLC --accept-source-agreements | Out-File C:\rec\notes.txt -Append
           exit 0
       - name: Set 1920x1080
         shell: pwsh
@@ -34,50 +36,45 @@ jobs:
       - name: Install ffmpeg
         shell: pwsh
         run: choco install ffmpeg --no-progress -y
-      - name: Launch typing demo and wait for prompt
+      - name: Launch installed apps automation hidden
         shell: pwsh
         run: |
           (New-Object -ComObject Shell.Application).MinimizeAll()
           Start-Sleep -Seconds 1
-          Start-Process wt.exe -ArgumentList '-M','powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\w5type2.ps1'
-          $deadline = (Get-Date).AddSeconds(150)
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\w6apps.ps1'
+          $deadline = (Get-Date).AddSeconds(240)
           while (-not (Test-Path C:\rec\ui-ready.marker) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
-          if (Test-Path C:\rec\ui-ready.marker) { "prompt ready" | Out-File C:\rec\notes.txt -Append } else { "PROMPT NOT READY" | Out-File C:\rec\notes.txt -Append }
-          powershell -ExecutionPolicy Bypass -File scripts\maximize.ps1 -TitleLike 'powershell'
-          Start-Sleep -Seconds 2
-          powershell -ExecutionPolicy Bypass -File scripts\maximize.ps1 -TitleLike 'powershell'
-          Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\hide-installers.ps1','-Seconds','900'
-          Start-Sleep -Seconds 2
+          if (Test-Path C:\rec\ui-ready.marker) { "ui ready" | Out-File C:\rec\notes.txt -Append } else { "UI NOT READY" | Out-File C:\rec\notes.txt -Append }
       - name: Record in foreground
         shell: pwsh
         run: |
           Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff' | Out-File C:\rec\recstart.txt -Encoding ascii
           Start-Process powershell -WindowStyle Hidden -ArgumentList '-Command','Start-Sleep -Seconds 5; Set-Content -Path C:\rec\go.marker -Value go'
-          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 300 C:\rec\demo.mkv 2> C:\rec\ffmpeg.log
+          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 45 C:\rec\demo.mkv 2> C:\rec\ffmpeg.log
           "ffmpeg exit: $LASTEXITCODE" | Out-File C:\rec\notes.txt -Append
           powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
           if (Test-Path C:\rec\demo.mkv) {
             (Get-Item C:\rec\demo.mkv).Length | Out-File C:\rec\notes.txt -Append
-            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w5type2-full.mp4 | Out-Null
+            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w6apps-full.mp4 | Out-Null
           }
           exit 0
       - name: Wait for demo, cut per-beat clips
         shell: pwsh
         run: |
-          $deadline = (Get-Date).AddSeconds(180)
+          $deadline = (Get-Date).AddSeconds(120)
           while ((Get-Date) -lt $deadline) {
             if (Test-Path C:\rec\done.marker) { break }
             Start-Sleep -Seconds 5
           }
           if (Test-Path C:\rec\done.marker) { "demo completed" | Out-File C:\rec\notes.txt -Append } else { "demo TIMED OUT" | Out-File C:\rec\notes.txt -Append }
-          powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w5type2'
-          Get-ChildItem C:\rec\w5type2-*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\clip-sizes.txt -Encoding ascii
+          powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w6apps'
+          Get-ChildItem C:\rec\w6apps-*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\clip-sizes.txt -Encoding ascii
           exit 0
       - uses: actions/upload-artifact@v4
         with:
-          name: w5type2
+          name: w6apps
           path: |
-            C:\rec\w5type2-*.mp4
+            C:\rec\w6apps-*.mp4
             C:\rec\*.png
             C:\rec\notes.txt
             C:\rec\progress.txt
@@ -85,14 +82,12 @@ jobs:
             C:\rec\cutlog.txt
             C:\rec\clip-sizes.txt
             C:\rec\ffmpeg.log
-            C:\rec\clip-sizes.txt
-            C:\rec\ffmpeg.log
-            C:\rec\demo-log.txt
+            C:\rec\elements-*.txt
           if-no-files-found: warn
 
-  w5imp2:
+  probe67:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Prep
@@ -101,75 +96,21 @@ jobs:
           New-Item -ItemType Directory -Force C:\rec | Out-Null
           Copy-Item scripts\*.ps1 C:\rec\
           (Get-CimInstance Win32_OperatingSystem).Caption | Out-File C:\rec\notes.txt -Encoding ascii
-      - name: Hidden prep - manifest and uninstall
-        shell: pwsh
-        run: |
-          $json = '{"$schema":"https://aka.ms/winget-packages.schema.2.0.json","CreationDate":"2026-12-05T00:00:00.000-00:00","Sources":[{"Packages":[{"PackageIdentifier":"Google.Chrome"},{"PackageIdentifier":"7zip.7zip"},{"PackageIdentifier":"VideoLAN.VLC"}],"SourceDetails":{"Argument":"https://cdn.winget.microsoft.com/cache","Identifier":"Microsoft.Winget.Source_8wekyb3d8bbwe","Name":"winget","Type":"Microsoft.PreIndexed.Package"}}],"WinGetVersion":"1.12.350"}'
-          $json | Set-Content "$env:USERPROFILE\apps.json" -Encoding UTF8
-          winget uninstall --id Google.Chrome -e --disable-interactivity --accept-source-agreements | Out-Null
-          winget uninstall --id 7zip.7zip -e --disable-interactivity --accept-source-agreements | Out-Null
-          winget uninstall --id VideoLAN.VLC -e --disable-interactivity --accept-source-agreements | Out-Null
-          "pre-uninstall done" | Out-File C:\rec\notes.txt -Append
-          exit 0
       - name: Set 1920x1080
         shell: pwsh
         run: |
           powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
-      - name: Install ffmpeg
-        shell: pwsh
-        run: choco install ffmpeg --no-progress -y
-      - name: Launch import demo and wait for prompt
+      - name: Probe hotspot, wifi and GodMode
         shell: pwsh
         run: |
-          (New-Object -ComObject Shell.Application).MinimizeAll()
-          Start-Sleep -Seconds 1
-          Start-Process wt.exe -ArgumentList '-M','powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\w5imp2.ps1'
-          $deadline = (Get-Date).AddSeconds(150)
-          while (-not (Test-Path C:\rec\ui-ready.marker) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
-          if (Test-Path C:\rec\ui-ready.marker) { "prompt ready" | Out-File C:\rec\notes.txt -Append } else { "PROMPT NOT READY" | Out-File C:\rec\notes.txt -Append }
-          powershell -ExecutionPolicy Bypass -File scripts\maximize.ps1 -TitleLike 'powershell'
-          Start-Sleep -Seconds 2
-          powershell -ExecutionPolicy Bypass -File scripts\maximize.ps1 -TitleLike 'powershell'
-          Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\hide-installers.ps1','-Seconds','900'
-          Start-Sleep -Seconds 2
-      - name: Record in foreground
-        shell: pwsh
-        run: |
-          Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff' | Out-File C:\rec\recstart.txt -Encoding ascii
-          Start-Process powershell -WindowStyle Hidden -ArgumentList '-Command','Start-Sleep -Seconds 5; Set-Content -Path C:\rec\go.marker -Value go'
-          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 200 C:\rec\demo.mkv 2> C:\rec\ffmpeg.log
-          "ffmpeg exit: $LASTEXITCODE" | Out-File C:\rec\notes.txt -Append
-          powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
-          if (Test-Path C:\rec\demo.mkv) {
-            (Get-Item C:\rec\demo.mkv).Length | Out-File C:\rec\notes.txt -Append
-            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w5imp2-full.mp4 | Out-Null
-          }
-          exit 0
-      - name: Wait for demo, cut per-beat clips
-        shell: pwsh
-        run: |
-          $deadline = (Get-Date).AddSeconds(180)
-          while ((Get-Date) -lt $deadline) {
-            if (Test-Path C:\rec\done.marker) { break }
-            Start-Sleep -Seconds 5
-          }
-          if (Test-Path C:\rec\done.marker) { "demo completed" | Out-File C:\rec\notes.txt -Append } else { "demo TIMED OUT" | Out-File C:\rec\notes.txt -Append }
-          powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w5imp2'
-          Get-ChildItem C:\rec\w5imp2-*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\clip-sizes.txt -Encoding ascii
+          powershell -ExecutionPolicy Bypass -File C:\rec\probe67.ps1
+          Get-Content C:\rec\probe.txt | Out-File C:\rec\probe-copy.txt -Encoding ascii
           exit 0
       - uses: actions/upload-artifact@v4
         with:
-          name: w5imp2
+          name: probe67
           path: |
-            C:\rec\w5imp2-*.mp4
+            C:\rec\probe.txt
             C:\rec\*.png
             C:\rec\notes.txt
-            C:\rec\progress.txt
-            C:\rec\beats.txt
-            C:\rec\cutlog.txt
-            C:\rec\clip-sizes.txt
-            C:\rec\ffmpeg.log
-            C:\rec\clip-sizes.txt
-            C:\rec\ffmpeg.log
-            C:\rec\demo-log.txt
           if-no-files-found: warn
