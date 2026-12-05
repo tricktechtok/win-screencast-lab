@@ -97,8 +97,8 @@ $ws = New-Object -ComObject WScript.Shell
 function List-Edits {
   $win = Settings-Window
   if (-not $win) { return @() }
-  return @($win.FindAll([System.Windows.Automation.TreeScope]::Subtree,
-    (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)))
+  $all = $win.FindAll([System.Windows.Automation.TreeScope]::Subtree, (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)))
+  return @($all)
 }
 $edits = List-Edits
 $i = 0
