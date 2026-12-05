@@ -105,7 +105,10 @@ jobs:
           Start-Sleep -Seconds 20
           powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\terminal-early.png
       - uses: actions/upload-artifact@v4
-        with: { name: ${{ matrix.name }}-early, path: C:\rec\terminal-early.png, if-no-files-found: warn }
+        with:
+          name: ${{ matrix.name }}-early
+          path: C:\rec\terminal-early.png
+          if-no-files-found: warn
 
       - name: Wait for demo and finish recording
         shell: pwsh
