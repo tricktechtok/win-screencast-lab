@@ -66,10 +66,7 @@ jobs:
             C:\rec\elements-sense.txt
             C:\rec\elements-configured.txt
             C:\rec\topwindows.txt
-            C:\rec\oobe-0.png
-            C:\rec\oobe-1.png
-            C:\rec\oobe-2.png
-            C:\rec\oobe-3.png
+            C:\rec\oobe-after.png
           if-no-files-found: warn
       - name: Push branch
         if: always()
@@ -127,24 +124,27 @@ jobs:
       - name: Install ffmpeg
         shell: pwsh
         run: choco install ffmpeg --no-progress -y
-      - name: Dismiss OOBE via UIA
+      - name: Dismiss OOBE
         shell: pwsh
         run: |
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
           $AE = [System.Windows.Automation.AutomationElement]
-          "top-level windows:" | Out-File C:\rec\notes.txt -Append
-          foreach ($w in $AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
-            try { "$($w.Current.Name) | $($w.Current.ClassName) | pid=$($w.Current.ProcessId)" | Out-File C:\rec\notes.txt -Append } catch {}
+          "all processes:" | Out-File C:\rec\notes.txt -Append
+          Get-Process -IncludeUserName -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'oobe|cloud|broker|shell|experience|account' } | Select-Object ProcessName,Id,UserName | Format-Table | Out-String | Out-File C:\rec\notes.txt -Append
+          Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'CloudExperienceHost|UserOOBEBroker|msoobe|OOBE' } | ForEach-Object {
+            try { Stop-Process -Id $_.Id -Force -ErrorAction Stop; "killed $($_.ProcessName) ($($_.Id))" | Out-File C:\rec\notes.txt -Append }
+            catch { "kill failed $($_.ProcessName): $($_.Exception.Message)" | Out-File C:\rec\notes.txt -Append }
           }
-          for ($i = 0; $i -lt 4; $i++) {
+          Start-Sleep -Seconds 4
+          for ($i = 0; $i -lt 3; $i++) {
             $next = $AE::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Subtree, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, 'Next')))
             if ($next) {
               try { $next.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); "clicked Next (pass $i)" | Out-File C:\rec\notes.txt -Append }
               catch { "Next invoke failed (pass $i)" | Out-File C:\rec\notes.txt -Append }
+              Start-Sleep -Seconds 5
             } else { "no Next button (pass $i)" | Out-File C:\rec\notes.txt -Append; break }
-            Start-Sleep -Seconds 5
-            powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out "C:\rec\oobe-$i.png"
           }
+          powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\oobe-after.png
       - name: Hide console and launch demo
         shell: pwsh
         run: |
@@ -195,10 +195,7 @@ jobs:
             C:\rec\elements-sense.txt
             C:\rec\elements-configured.txt
             C:\rec\topwindows.txt
-            C:\rec\oobe-0.png
-            C:\rec\oobe-1.png
-            C:\rec\oobe-2.png
-            C:\rec\oobe-3.png
+            C:\rec\oobe-after.png
           if-no-files-found: warn
       - name: Push branch
         if: always()

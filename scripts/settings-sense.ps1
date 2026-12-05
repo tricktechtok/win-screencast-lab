@@ -88,21 +88,32 @@ function Click-El($e) {
 $reg = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
 if (-not (Test-Path $reg)) { New-Item -Path $reg -Force | Out-Null }
 
-Log 'open Storage page'
+Log 'open Settings (cold start lands on System home)'
 Dump-TopWindows
 Start-Process 'ms-settings:storage'
-$null = Find-El '*Storage Sense*' 'Text' 30
+$homeRow = Find-El 'Storage' 'ListItem' 30
+if ($homeRow) { Log "home Storage row: $(Invoke-El $homeRow)" } else { Log 'home Storage row NOT found' }
+$senseText = Find-El '*Storage Sense*' 'Text' 20
+if (-not $senseText) {
+  Log 'not on Storage page yet, clicking Storage row again'
+  $homeRow = Find-El 'Storage' 'ListItem' 8
+  if ($homeRow) { Log "retry: $(Invoke-El $homeRow)" }
+  $senseText = Find-El '*Storage Sense*' 'Text' 15
+}
+if ($senseText) { Log 'Storage page reached' } else { Log 'STILL not on Storage page' }
 Start-Sleep -Seconds 2
 Shot 'w9-01-storage-page.png'
 Dump-Tree 'storage'
 
 Log 'open Storage Sense config'
-$row = Find-El 'Storage Sense' 'ListItem' 6
-if (-not $row) { $row = Find-El '*Storage Sense*' 'Button' 4 }
+$row = Find-El 'Storage Sense' 'ListItem' 8
+if (-not $row) { $row = Find-El '*Storage Sense*' 'Button' 5 }
 if (-not $row) { $row = Find-El 'Storage Sense' 'Hyperlink' 4 }
+if (-not $row) { $row = Find-El '*Storage Sense*' 'Group' 4 }
 if ($row) { Log "storage sense row: $(Invoke-El $row)" }
 else { Log 'row not found, coordinate click'; [Mouse]::Click(826, 434) }
-$null = Find-El '*Run Storage Sense*' 'ComboBox' 25
+$comboProbe = Find-El '*Run Storage Sense*' 'ComboBox' 25
+if ($comboProbe) { Log 'config page reached' } else { Log 'config page NOT detected' }
 Start-Sleep -Seconds 2
 Shot 'w9-02-storagesense-page.png'
 Dump-Tree 'sense'
@@ -110,6 +121,7 @@ Dump-Tree 'sense'
 $t = Find-El 'Storage Sense' 'ToggleButton' 8
 if (-not $t) { $t = Find-El '*content cleanup*' 'ToggleButton' 4 }
 if (-not $t) { $t = Find-El '*Storage Sense*' 'ToggleButton' 4 }
+if (-not $t) { $t = Find-El '*' 'ToggleButton' 5; if ($t) { Log "using first ToggleButton: $($t.Current.Name)" } }
 if ($t) {
   $tp = $t.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
   if ($tp.Current.ToggleState -eq 1) { $tp.Toggle(); Start-Sleep -Seconds 2; $tp.Toggle(); Log 'toggle cycled off-on for visibility' }
@@ -144,7 +156,15 @@ function Set-Combo($comboLike, $itemLike) {
   if (-not $combo) { Log "combo not found: $comboLike"; return $false }
   if (-not (Click-El $combo)) { Log "combo click failed: $comboLike"; return $false }
   Start-Sleep -Milliseconds 1200
-  $item = Find-El $itemLike 'ListItem' 5
+  $item = $null
+  $deadline2 = (Get-Date).AddSeconds(6)
+  while ((Get-Date) -lt $deadline2) {
+    $li = $AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Subtree,
+      (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)))
+    foreach ($e in $li) { try { if ($e.Current.Name -like $itemLike) { $item = $e; break } } catch {} }
+    if ($item) { break }
+    Start-Sleep -Milliseconds 500
+  }
   if (-not $item) { Log "combo item not found: $itemLike"; return $false }
   if (Click-El $item) { Log "set $comboLike to $itemLike"; return $true }
   Log "combo item click failed: $itemLike"; return $false
