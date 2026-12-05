@@ -1,0 +1,5 @@
+start
+version done
+Google.Chrome done
+7zip.7zip done
+Notepad++.Notepad++ done

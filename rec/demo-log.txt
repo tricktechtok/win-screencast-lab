@@ -1,0 +1,56 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261205122359
+Username: runnervmxcptv\runneradmin
+RunAs User: runnervmxcptv\runneradmin
+Configuration Name: 
+Machine: runnervmxcptv (Microsoft Windows NT 10.0.26200.0)
+Host Application: powershell -NoExit -ExecutionPolicy Bypass -File C:\rec\demo-common.ps1
+Process ID: 1248
+PSVersion: 5.1.26100.9974
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9974
+BuildVersion: 10.0.26100.9974
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+== winget version ==
+v1.29.380
+
+== install: Google.Chrome ==
+The `msstore` source requires that you view the following agreements before using.
+Terms of Transaction: https://aka.ms/microsoft-store-terms-of-transaction
+The source requires the current machine's 2-letter geographic region to be sent to the backend service to function properly (ex. "US").
+
+Found an existing package already installed. Trying to upgrade the installed package...
+Found Google Chrome [Google.Chrome] Version 158.0.8127.108
+This application is licensed to you by its owner.
+Microsoft is not responsible for, nor does it grant any licenses to, third-party packages.
+Downloading https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise_arm64.msi
+  ██████████████████████████████   170 MB /  170 MB
+Successfully verified installer hash
+Starting package install...
+Successfully installed
+
+== install: 7zip.7zip ==
+Found an existing package already installed. Trying to upgrade the installed package...
+No available upgrade found.
+No newer package versions are available from the configured sources.
+
+== install: Notepad++.Notepad++ ==
+Found Notepad++ [Notepad++.Notepad++] Version 8.9.9.1
+This application is licensed to you by its owner.
+Microsoft is not responsible for, nor does it grant any licenses to, third-party packages.
+Downloading https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v8.9.9.1/npp.8.9.9.1.Installer.arm64.exe
+  ██████████████████████████████  6.40 MB / 6.40 MB
+Successfully verified installer hash
+Starting package install...
+Successfully installed
+
+== DONE ==
+**********************
+Windows PowerShell transcript end
+End time: 20261205122622
+**********************
