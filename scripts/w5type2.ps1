@@ -3,6 +3,18 @@ Set-Location $env:USERPROFILE
 Start-Transcript -Path C:\rec\demo-log.txt -Force | Out-Null
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public class KB {
+  [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, int dwExtraInfo);
+  public static void WinTap() {
+    keybd_event(0x5B, 0, 0, 0);
+    System.Threading.Thread.Sleep(90);
+    keybd_event(0x5B, 0, 2, 0);
+  }
+}
+'@
 function Log($m) { "$(Get-Date -Format HH:mm:ss.fff) $m" | Out-File C:\rec\progress.txt -Append -Encoding ascii }
 function Beat($n) { "$(Get-Date -Format HH:mm:ss.fff)|$n" | Out-File C:\rec\beats.txt -Append -Encoding ascii }
 function Shot($name) {
@@ -15,8 +27,9 @@ function Shot($name) {
   } catch { Log "shot $name failed" }
 }
 function Show-Prompt { Write-Host -NoNewline 'PS C:\Users\runneradmin> ' }
+$script:firstCmd = $true
 function Type-Cmd([string]$cmd, [scriptblock]$run) {
-  Show-Prompt
+  if (-not $script:firstCmd) { Show-Prompt } else { $script:firstCmd = $false }
   foreach ($c in $cmd.ToCharArray()) {
     Write-Host -NoNewline $c
     Start-Sleep -Milliseconds (Get-Random -Minimum 55 -Maximum 135)
@@ -52,45 +65,47 @@ try {
 
   Beat '4-startmenu'
   Log 'start menu moments'
-  $ws = New-Object -ComObject WScript.Shell
-  $ws.SendKeys('{LWIN}')
-  Start-Sleep -Milliseconds 1800
-  foreach ($q in @('chrome', '7-zip', 'vlc')) {
-    $ws.SendKeys($q)
-    Start-Sleep -Milliseconds 2600
-    Shot "start-$q.png"
-    Start-Sleep -Milliseconds 800
-    $ws.SendKeys('^a')
-    Start-Sleep -Milliseconds 250
-    $ws.SendKeys('{BACKSPACE}')
-    Start-Sleep -Milliseconds 1400
-  }
-  $ws.SendKeys('{ESC}')
-  Start-Sleep -Milliseconds 900
-
-  # All apps list attempt
   try {
-    Add-Type -AssemblyName UIAutomationClient
-    Add-Type -AssemblyName UIAutomationTypes
-    $AE = [System.Windows.Automation.AutomationElement]
-    $ws.SendKeys('{LWIN}')
-    Start-Sleep -Milliseconds 1500
-    $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
-    $btns = $AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
-    $aa = $null
-    foreach ($b in $btns) { try { if ($b.Current.Name -eq 'All apps' -or $b.Current.Name -eq 'All Apps') { $aa = $b; break } } catch {} }
-    if ($aa) {
-      try { $aa.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { }
-      Start-Sleep -Milliseconds 2500
-      Shot 'start-allapps.png'
-      Log 'all apps list opened'
-    } else {
-      Log 'all apps button not found'
+    $ws = New-Object -ComObject WScript.Shell
+    [KB]::WinTap()
+    Start-Sleep -Milliseconds 2200
+    Shot 'start-0-open.png'
+    $i = 0
+    foreach ($q in @('chrome', '7-zip', 'vlc')) {
+      $i++
+      try { $ws.SendKeys($q) } catch { Log "sendkeys failed for $q : $($_.Exception.Message)" }
+      Start-Sleep -Milliseconds 2600
+      Shot "start-$i-$q.png"
+      Start-Sleep -Milliseconds 700
+      try { $ws.SendKeys('^a'); Start-Sleep -Milliseconds 250; $ws.SendKeys('{BACKSPACE}') } catch { Log "clear failed: $($_.Exception.Message)" }
+      Start-Sleep -Milliseconds 1400
     }
-    $ws.SendKeys('{ESC}')
-  } catch { Log "all apps attempt failed: $($_.Exception.Message)" }
-  Start-Sleep -Seconds 2
-  Shot 'start-final.png'
+    try { $ws.SendKeys('{ESC}') } catch {}
+    Start-Sleep -Milliseconds 900
+    # All apps list attempt
+    try {
+      Add-Type -AssemblyName UIAutomationClient
+      Add-Type -AssemblyName UIAutomationTypes
+      $AE = [System.Windows.Automation.AutomationElement]
+      [KB]::WinTap()
+      Start-Sleep -Milliseconds 1800
+      $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+      $btns = $AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
+      $aa = $null
+      foreach ($b in $btns) { try { if ($b.Current.Name -eq 'All apps' -or $b.Current.Name -eq 'All Apps') { $aa = $b; break } } catch {} }
+      if ($aa) {
+        try { $aa.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { }
+        Start-Sleep -Milliseconds 2500
+        Shot 'start-4-allapps.png'
+        Log 'all apps list opened'
+      } else {
+        Log 'all apps button not found'
+      }
+      try { $ws.SendKeys('{ESC}') } catch {}
+    } catch { Log "all apps attempt failed: $($_.Exception.Message)" }
+    Start-Sleep -Seconds 2
+    Shot 'start-5-final.png'
+  } catch { Log "start menu block failed: $($_.Exception.Message)" }
   Beat 'end'
   Log 'w5type2 DONE'
 } finally {

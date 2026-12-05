@@ -14,8 +14,9 @@ function Shot($name) {
   } catch { Log "shot $name failed" }
 }
 function Show-Prompt { Write-Host -NoNewline 'PS C:\Users\runneradmin> ' }
+$script:firstCmd = $true
 function Type-Cmd([string]$cmd, [scriptblock]$run) {
-  Show-Prompt
+  if (-not $script:firstCmd) { Show-Prompt } else { $script:firstCmd = $false }
   foreach ($c in $cmd.ToCharArray()) {
     Write-Host -NoNewline $c
     Start-Sleep -Milliseconds (Get-Random -Minimum 55 -Maximum 135)

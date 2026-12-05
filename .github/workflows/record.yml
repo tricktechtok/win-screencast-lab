@@ -8,104 +8,6 @@ permissions:
   contents: read
 
 jobs:
-  w9v2:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Prep
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force C:\rec | Out-Null
-          Copy-Item scripts\*.ps1 C:\rec\
-          (Get-CimInstance Win32_OperatingSystem).Caption | Out-File C:\rec\notes.txt -Encoding ascii
-      - name: Hidden prep - junk in temp and recycle bin
-        shell: pwsh
-        run: |
-          $free = (Get-PSDrive C).Free
-          "free-before-junk: $([math]::Round($free/1GB,2)) GB" | Out-File C:\rec\junk.txt -Encoding ascii
-          1..3 | ForEach-Object {
-            $p = Join-Path $env:TEMP "junk-$_.bin"
-            fsutil file createnew $p 700000000 | Out-Null
-            $f = Get-Item $p
-            $f.CreationTime = (Get-Date).AddDays(-45)
-            $f.LastWriteTime = (Get-Date).AddDays(-45)
-          }
-          1..2 | ForEach-Object {
-            $p = "C:\Windows\Temp\sysjunk-$_.bin"
-            fsutil file createnew $p 350000000 | Out-Null
-            $f = Get-Item $p
-            $f.CreationTime = (Get-Date).AddDays(-45)
-            $f.LastWriteTime = (Get-Date).AddDays(-45)
-          }
-          New-Item -ItemType Directory -Force C:\rbjunk | Out-Null
-          1..2 | ForEach-Object { fsutil file createnew "C:\rbjunk\rb-$_.bin" 300000000 | Out-Null }
-          Add-Type -AssemblyName Microsoft.VisualBasic
-          Get-ChildItem C:\rbjunk\*.bin | ForEach-Object {
-            [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($_.FullName,'OnlyErrorDialogs','SendToRecycleBin')
-          }
-          $after = (Get-PSDrive C).Free
-          "free-after-junk: $([math]::Round($after/1GB,2)) GB" | Out-File C:\rec\junk.txt -Append -Encoding ascii
-          $t = (Get-ChildItem $env:TEMP\junk-*.bin -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
-          "temp junk in user temp: $([math]::Round($t/1MB,0)) MB" | Out-File C:\rec\junk.txt -Append -Encoding ascii
-          exit 0
-      - name: Set 1920x1080
-        shell: pwsh
-        run: |
-          powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
-      - name: Install ffmpeg
-        shell: pwsh
-        run: choco install ffmpeg --no-progress -y
-      - name: Launch Settings automation hidden
-        shell: pwsh
-        run: |
-          Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\w9v2.ps1'
-          $deadline = (Get-Date).AddSeconds(180)
-          while (-not (Test-Path C:\rec\ui-ready.marker) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
-          if (Test-Path C:\rec\ui-ready.marker) { "ui ready" | Out-File C:\rec\notes.txt -Append } else { "UI NOT READY" | Out-File C:\rec\notes.txt -Append }
-      - name: Record in foreground
-        shell: pwsh
-        run: |
-          Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff' | Out-File C:\rec\recstart.txt -Encoding ascii
-          Start-Process powershell -WindowStyle Hidden -ArgumentList '-Command','Start-Sleep -Seconds 5; Set-Content -Path C:\rec\go.marker -Value go'
-          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 110 C:\rec\demo.mkv 2> C:\rec\ffmpeg.log
-          "ffmpeg exit: $LASTEXITCODE" | Out-File C:\rec\notes.txt -Append
-          powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
-          if (Test-Path C:\rec\demo.mkv) {
-            (Get-Item C:\rec\demo.mkv).Length | Out-File C:\rec\notes.txt -Append
-            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w9v2-full.mp4 | Out-Null
-          }
-          exit 0
-      - name: Wait for demo, cut per-beat clips
-        shell: pwsh
-        run: |
-          $deadline = (Get-Date).AddSeconds(180)
-          while ((Get-Date) -lt $deadline) {
-            if (Test-Path C:\rec\done.marker) { break }
-            Start-Sleep -Seconds 5
-          }
-          if (Test-Path C:\rec\done.marker) { "demo completed" | Out-File C:\rec\notes.txt -Append } else { "demo TIMED OUT" | Out-File C:\rec\notes.txt -Append }
-          powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w9v2'
-          Get-ChildItem C:\rec\w9v2-*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\clip-sizes.txt -Encoding ascii
-          exit 0
-      - uses: actions/upload-artifact@v4
-        with:
-          name: w9v2
-          path: |
-            C:\rec\w9v2-*.mp4
-            C:\rec\*.png
-            C:\rec\notes.txt
-            C:\rec\progress.txt
-            C:\rec\junk.txt
-            C:\rec\beats.txt
-            C:\rec\cutlog.txt
-            C:\rec\clip-sizes.txt
-            C:\rec\ffmpeg.log
-            C:\rec\clip-sizes.txt
-            C:\rec\ffmpeg.log
-            C:\rec\elements-*.txt
-          if-no-files-found: warn
-
   w5type2:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -141,6 +43,9 @@ jobs:
           $deadline = (Get-Date).AddSeconds(150)
           while (-not (Test-Path C:\rec\ui-ready.marker) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
           if (Test-Path C:\rec\ui-ready.marker) { "prompt ready" | Out-File C:\rec\notes.txt -Append } else { "PROMPT NOT READY" | Out-File C:\rec\notes.txt -Append }
+          powershell -ExecutionPolicy Bypass -File scripts\maximize.ps1 -TitleLike 'powershell'
+          Start-Sleep -Seconds 2
+          powershell -ExecutionPolicy Bypass -File scripts\maximize.ps1 -TitleLike 'powershell'
           Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\hide-installers.ps1','-Seconds','900'
           Start-Sleep -Seconds 2
       - name: Record in foreground
@@ -222,6 +127,9 @@ jobs:
           $deadline = (Get-Date).AddSeconds(150)
           while (-not (Test-Path C:\rec\ui-ready.marker) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
           if (Test-Path C:\rec\ui-ready.marker) { "prompt ready" | Out-File C:\rec\notes.txt -Append } else { "PROMPT NOT READY" | Out-File C:\rec\notes.txt -Append }
+          powershell -ExecutionPolicy Bypass -File scripts\maximize.ps1 -TitleLike 'powershell'
+          Start-Sleep -Seconds 2
+          powershell -ExecutionPolicy Bypass -File scripts\maximize.ps1 -TitleLike 'powershell'
           Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\hide-installers.ps1','-Seconds','900'
           Start-Sleep -Seconds 2
       - name: Record in foreground
