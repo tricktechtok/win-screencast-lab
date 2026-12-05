@@ -17,7 +17,7 @@ jobs:
         shell: pwsh
         run: choco install ffmpeg --no-progress -y
 
-      - name: Record Terminal and winget demo
+      - name: Setup, resolution, start recording and demo
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force C:\rec | Out-Null
@@ -27,27 +27,58 @@ jobs:
           if ($wt) { "wt.exe: $($wt.Source)" | Out-File C:\rec\notes.txt -Append } else { "wt.exe: NOT FOUND" | Out-File C:\rec\notes.txt -Append }
           $wg = Get-Command winget.exe -ErrorAction SilentlyContinue
           if ($wg) { "winget: $($wg.Source)" | Out-File C:\rec\notes.txt -Append } else { "winget: NOT FOUND" | Out-File C:\rec\notes.txt -Append }
-          $ff = Start-Process ffmpeg -PassThru -WindowStyle Hidden -ArgumentList '-y','-f','gdigrab','-framerate','8','-i','desktop','-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','C:\rec\terminal-winget.mkv'
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\set-res.ps1
+          $ff = Start-Process ffmpeg -PassThru -WindowStyle Hidden -ArgumentList '-y','-f','gdigrab','-framerate','30','-i','desktop','-c:v','libx264','-preset','veryfast','-crf','26','-pix_fmt','yuv420p','C:\rec\terminal-winget.mkv'
+          $ff.Id | Out-File C:\rec\ff.pid
           Start-Sleep -Seconds 2
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          Start-Sleep -Seconds 1
           if ($wt) {
-            Start-Process wt.exe -ArgumentList 'powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-winget.ps1'
+            Start-Process wt.exe -ArgumentList '-M','powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-winget.ps1'
           } else {
-            Start-Process powershell.exe -ArgumentList '-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-winget.ps1'
+            Start-Process powershell.exe -ArgumentList '-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-winget.ps1' -WindowStyle Maximized
           }
-          Start-Sleep -Seconds 25
-          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-          $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
-          "VirtualScreen: $($vs.Width)x$($vs.Height)" | Out-File C:\rec\notes.txt -Append
-          $bmp = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $bmp.Size)
-          $bmp.Save('C:\rec\terminal-direct.png')
-          $g.Dispose(); $bmp.Dispose()
+          Start-Sleep -Seconds 20
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\shot.ps1 -out C:\rec\terminal-early.png
+          "started demo at $(Get-Date -Format o)" | Out-File C:\rec\notes.txt -Append
+
+      - name: Upload early evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: terminal-early
+          path: C:\rec\
+          retention-days: 5
+          if-no-files-found: warn
+
+      - name: Mid-demo checkpoint
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          Start-Sleep -Seconds 100
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\shot.ps1 -out C:\rec\terminal-mid.png
+          "mid checkpoint at $(Get-Date -Format o), marker=$(Test-Path C:\rec\done-winget.marker)" | Out-File C:\rec\notes.txt -Append
+
+      - name: Upload mid evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: terminal-mid
+          path: C:\rec\
+          retention-days: 5
+          if-no-files-found: warn
+
+      - name: Wait for demo and finish recording
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
           $elapsed = 0
-          while (-not (Test-Path C:\rec\done-winget.marker) -and $elapsed -lt 600) { Start-Sleep -Seconds 5; $elapsed += 5 }
+          while (-not (Test-Path C:\rec\done-winget.marker) -and $elapsed -lt 300) { Start-Sleep -Seconds 5; $elapsed += 5 }
           "wait: ${elapsed}s marker=$(Test-Path C:\rec\done-winget.marker)" | Out-File C:\rec\notes.txt -Append
           Start-Sleep -Seconds 4
-          if (-not $ff.HasExited) { Stop-Process -Id $ff.Id -Force }
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\shot.ps1 -out C:\rec\terminal-late.png
+          $ffpid = [int](Get-Content C:\rec\ff.pid)
+          Stop-Process -Id $ffpid -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 2
           Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force
           if (Test-Path C:\rec\terminal-winget.mkv) {
@@ -58,84 +89,119 @@ jobs:
             "MKV NOT CREATED" | Out-File C:\rec\notes.txt -Append
           }
 
-      - name: Upload terminal recordings
+      - name: Upload final evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: recordings-terminal
+          name: terminal-final
           path: C:\rec\
           retention-days: 5
           if-no-files-found: warn
 
-      - name: Push terminal recordings
+      - name: Push terminal recordings branch
         if: ${{ always() }}
         shell: pwsh
-        run: |
-          git config user.name 'tricktechtok-ci'
-          git config user.email 'tricktechtok@users.noreply.github.com'
-          git checkout --orphan recordings-terminal
-          git rm -rf . 2>$null | Out-Null
-          New-Item -ItemType Directory -Force out | Out-Null
-          Copy-Item C:\rec\* out\ -Force
-          git add out
-          git commit -m 'terminal recordings'
-          git push -f origin recordings-terminal
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\push-rec.ps1 -branch recordings-terminal
 
-  record-settings:
-    runs-on: windows-latest
-    timeout-minutes: 15
+  record-terminal-arm:
+    runs-on: windows-11-arm
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
       - name: Install ffmpeg
         shell: pwsh
-        run: choco install ffmpeg --no-progress -y
+        run: |
+          curl.exe -L -s -o C:\ffmpeg.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
+          Expand-Archive C:\ffmpeg.zip C:\ffmpeg -Force
+          $bin = (Get-ChildItem C:\ffmpeg\ffmpeg-*\bin | Select-Object -First 1).FullName
+          $bin | Out-File C:\ffmpeg-bin.txt
+          & "$bin\ffmpeg.exe" -version | Select-Object -First 1
 
-      - name: Record Settings Storage Sense attempt
+      - name: Setup, resolution, start recording and demo
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force C:\rec | Out-Null
+          Copy-Item scripts\demo-winget.ps1 C:\rec\
           (Get-CimInstance Win32_OperatingSystem).Caption | Out-File C:\rec\notes.txt
-          $ff = Start-Process ffmpeg -PassThru -WindowStyle Hidden -ArgumentList '-y','-f','gdigrab','-framerate','8','-i','desktop','-t','40','-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','C:\rec\settings-storagesense.mkv'
+          $wt = Get-Command wt.exe -ErrorAction SilentlyContinue
+          if ($wt) { "wt.exe: $($wt.Source)" | Out-File C:\rec\notes.txt -Append } else { "wt.exe: NOT FOUND" | Out-File C:\rec\notes.txt -Append }
+          $wg = Get-Command winget.exe -ErrorAction SilentlyContinue
+          if ($wg) { "winget: $($wg.Source)" | Out-File C:\rec\notes.txt -Append } else { "winget: NOT FOUND" | Out-File C:\rec\notes.txt -Append }
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\set-res.ps1
+          $bin = (Get-Content C:\ffmpeg-bin.txt).Trim()
+          $ff = Start-Process "$bin\ffmpeg.exe" -PassThru -WindowStyle Hidden -ArgumentList '-y','-f','gdigrab','-framerate','30','-i','desktop','-c:v','libx264','-preset','veryfast','-crf','26','-pix_fmt','yuv420p','C:\rec\terminal-winget.mkv'
+          $ff.Id | Out-File C:\rec\ff.pid
           Start-Sleep -Seconds 2
-          Start-Process 'ms-settings:storagesense'
-          Start-Sleep -Seconds 10
-          $sp = Get-Process SystemSettings -ErrorAction SilentlyContinue
-          if ($sp) { "SystemSettings process: RUNNING" | Out-File C:\rec\notes.txt -Append } else { "SystemSettings process: NOT RUNNING (ms-settings:storagesense did not open)" | Out-File C:\rec\notes.txt -Append }
-          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-          $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
-          $bmp = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $bmp.Size)
-          $bmp.Save('C:\rec\settings-direct.png')
-          $g.Dispose(); $bmp.Dispose()
-          Start-Sleep -Seconds 32
-          if (-not $ff.HasExited) { Stop-Process -Id $ff.Id -Force }
-          Start-Sleep -Seconds 2
-          if (Test-Path C:\rec\settings-storagesense.mkv) {
-            ffmpeg -y -i C:\rec\settings-storagesense.mkv -c copy C:\rec\settings-storagesense.mp4 2>$null
-            ffmpeg -y -ss 12 -i C:\rec\settings-storagesense.mkv -frames:v 1 C:\rec\frame-settings-1.png 2>$null
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          Start-Sleep -Seconds 1
+          if ($wt) {
+            Start-Process wt.exe -ArgumentList '-M','powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-winget.ps1'
+          } else {
+            Start-Process powershell.exe -ArgumentList '-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-winget.ps1' -WindowStyle Maximized
           }
+          Start-Sleep -Seconds 20
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\shot.ps1 -out C:\rec\terminal-early.png
+          "started demo at $(Get-Date -Format o)" | Out-File C:\rec\notes.txt -Append
 
-      - name: Upload settings recordings
+      - name: Upload early evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: recordings-settings
+          name: arm-early
           path: C:\rec\
           retention-days: 5
           if-no-files-found: warn
 
-      - name: Push settings recordings
+      - name: Mid-demo checkpoint
         if: ${{ always() }}
         shell: pwsh
         run: |
-          git config user.name 'tricktechtok-ci'
-          git config user.email 'tricktechtok@users.noreply.github.com'
-          git checkout --orphan recordings-settings
-          git rm -rf . 2>$null | Out-Null
-          New-Item -ItemType Directory -Force out | Out-Null
-          Copy-Item C:\rec\* out\ -Force
-          git add out
-          git commit -m 'settings recordings'
-          git push -f origin recordings-settings
+          Start-Sleep -Seconds 100
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\shot.ps1 -out C:\rec\terminal-mid.png
+          "mid checkpoint at $(Get-Date -Format o), marker=$(Test-Path C:\rec\done-winget.marker)" | Out-File C:\rec\notes.txt -Append
+
+      - name: Upload mid evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm-mid
+          path: C:\rec\
+          retention-days: 5
+          if-no-files-found: warn
+
+      - name: Wait for demo and finish recording
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          $elapsed = 0
+          while (-not (Test-Path C:\rec\done-winget.marker) -and $elapsed -lt 300) { Start-Sleep -Seconds 5; $elapsed += 5 }
+          "wait: ${elapsed}s marker=$(Test-Path C:\rec\done-winget.marker)" | Out-File C:\rec\notes.txt -Append
+          Start-Sleep -Seconds 4
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\shot.ps1 -out C:\rec\terminal-late.png
+          $ffpid = [int](Get-Content C:\rec\ff.pid)
+          Stop-Process -Id $ffpid -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force
+          $bin = (Get-Content C:\ffmpeg-bin.txt).Trim()
+          if (Test-Path C:\rec\terminal-winget.mkv) {
+            & "$bin\ffmpeg.exe" -y -i C:\rec\terminal-winget.mkv -c copy C:\rec\terminal-winget.mp4 2>&1 | Select-Object -Last 2 | Out-File C:\rec\notes.txt -Append
+            & "$bin\ffmpeg.exe" -y -ss 10 -i C:\rec\terminal-winget.mkv -frames:v 1 C:\rec\frame-terminal-1.png 2>$null
+            & "$bin\ffmpeg.exe" -y -sseof -12 -i C:\rec\terminal-winget.mkv -frames:v 1 C:\rec\frame-terminal-2.png 2>$null
+          } else {
+            "MKV NOT CREATED" | Out-File C:\rec\notes.txt -Append
+          }
+
+      - name: Upload final evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm-final
+          path: C:\rec\
+          retention-days: 5
+          if-no-files-found: warn
+
+      - name: Push terminal recordings branch
+        if: ${{ always() }}
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\push-rec.ps1 -branch recordings-terminal-arm
