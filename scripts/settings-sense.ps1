@@ -29,37 +29,10 @@ function Shot($name) {
 }
 $AE = [System.Windows.Automation.AutomationElement]
 function Settings-Window {
-  $kids = $AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children,
-    [System.Windows.Automation.Condition]::TrueCondition)
-  $firstAfw = $null
-  foreach ($w in $kids) {
-    try {
-      $n = $w.Current.Name; $c = $w.Current.ClassName
-      if ($n -eq 'Settings') { return $w }
-      if ($c -eq 'ApplicationFrameWindow' -and -not $firstAfw) { $firstAfw = $w }
-    } catch {}
-  }
-  return $firstAfw
-}
-function Dump-TopWindows {
-  $kids = $AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children,
-    [System.Windows.Automation.Condition]::TrueCondition)
-  foreach ($w in $kids) {
-    try { "$($w.Current.Name) | $($w.Current.ClassName) | pid=$($w.Current.ProcessId)" | Out-File C:\rec\topwindows.txt -Append -Encoding utf8 } catch {}
-  }
-}
-function Dump-Tree($tag) {
-  $win = Settings-Window
-  if (-not $win) { Log "dump ${tag}: no settings window"; return }
-  $all = $win.FindAll([System.Windows.Automation.TreeScope]::Subtree,
-    [System.Windows.Automation.Condition]::TrueCondition)
-  $i = 0
-  foreach ($e in $all) {
-    $i++
-    try { "$($e.Current.ControlType.ProgrammaticName) | $($e.Current.Name)" | Out-File "C:\rec\elements-$tag.txt" -Append -Encoding utf8 } catch {}
-    if ($i -gt 600) { break }
-  }
-  Log "dumped $i elements for $tag"
+  $kids = $AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+  foreach ($w in $kids) { try { if ($w.Current.Name -eq 'Settings') { return $w } } catch {} }
+  foreach ($w in $kids) { try { if ($w.Current.ClassName -eq 'ApplicationFrameWindow') { return $w } } catch {} }
+  return $null
 }
 function Find-El($like, $ctName, $sec = 12) {
   $ct = [System.Windows.Automation.ControlType]::$ctName
@@ -69,93 +42,107 @@ function Find-El($like, $ctName, $sec = 12) {
     if ($win) {
       $all = $win.FindAll([System.Windows.Automation.TreeScope]::Subtree,
         (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $ct)))
-      foreach ($e in $all) {
-        try { if ($e.Current.Name -like $like) { return $e } } catch {}
-      }
+      foreach ($e in $all) { try { if ($e.Current.Name -like $like) { return $e } } catch {} }
     }
     Start-Sleep -Milliseconds 700
   }
   return $null
 }
-function Invoke-El($e) {
-  try { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); return 'invoked' } catch {}
-  try { $p = $e.GetClickablePoint(); [Mouse]::Click([int]$p.X, [int]$p.Y); return 'clicked' } catch {}
-  return 'failed'
+function Find-All($like, $ctName) {
+  $res = @()
+  $win = Settings-Window
+  if (-not $win) { return $res }
+  $ct = [System.Windows.Automation.ControlType]::$ctName
+  $all = $win.FindAll([System.Windows.Automation.TreeScope]::Subtree,
+    (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $ct)))
+  foreach ($e in $all) { try { if ($e.Current.Name -like $like) { $res += $e } } catch {} }
+  return $res
 }
 function Click-El($e) {
-  try { $p = $e.GetClickablePoint(); [Mouse]::Click([int]$p.X, [int]$p.Y); return $true } catch { return $false }
+  try { $p = $e.GetClickablePoint(); [Mouse]::Click([int]$p.X, [int]$p.Y); return $true }
+  catch { return $false }
+}
+function Invoke-El($e) {
+  try { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); return 'invoked' } catch {}
+  if (Click-El $e) { return 'clicked' }
+  return 'failed'
+}
+function Get-ToggleState($e) {
+  try { return [int]$e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState } catch { return -1 }
+}
+function Do-Toggle($e) {
+  try { $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); return 'toggled' } catch {}
+  if (Click-El $e) { return 'clicked' }
+  return 'failed'
+}
+function Dump-Tree($tag) {
+  $win = Settings-Window
+  if (-not $win) { Log "dump ${tag}: no settings window"; return }
+  $all = $win.FindAll([System.Windows.Automation.TreeScope]::Subtree, [System.Windows.Automation.Condition]::TrueCondition)
+  $i = 0
+  foreach ($e in $all) {
+    $i++
+    try { "$($e.Current.ControlType.ProgrammaticName) | $($e.Current.Name)" | Out-File "C:\rec\elements-$tag.txt" -Append -Encoding utf8 } catch {}
+    if ($i -gt 800) { break }
+  }
+  Log "dumped $i elements for $tag"
 }
 $reg = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy'
 if (-not (Test-Path $reg)) { New-Item -Path $reg -Force | Out-Null }
 
 Log 'open Settings (cold start lands on System home)'
-Dump-TopWindows
 Start-Process 'ms-settings:storage'
 $homeRow = Find-El 'Storage' 'ListItem' 30
 if ($homeRow) { Log "home Storage row: $(Invoke-El $homeRow)" } else { Log 'home Storage row NOT found' }
-$senseText = Find-El '*Storage Sense*' 'Text' 20
-if (-not $senseText) {
-  Log 'not on Storage page yet, clicking Storage row again'
+$marker = Find-El 'Storage management' 'Text' 20
+if (-not $marker) {
+  Log 'retry navigation to Storage'
   $homeRow = Find-El 'Storage' 'ListItem' 8
   if ($homeRow) { Log "retry: $(Invoke-El $homeRow)" }
-  $senseText = Find-El '*Storage Sense*' 'Text' 15
+  $marker = Find-El 'Storage management' 'Text' 15
 }
-if ($senseText) { Log 'Storage page reached' } else { Log 'STILL not on Storage page' }
-Start-Sleep -Seconds 2
+if ($marker) { Log 'Storage page reached' } else { Log 'STILL not on Storage page' }
+Start-Sleep -Seconds 3
 Shot 'w9-01-storage-page.png'
 Dump-Tree 'storage'
 
-Log 'open Storage Sense config'
-$row = Find-El 'Storage Sense' 'ListItem' 8
-if (-not $row) { $row = Find-El '*Storage Sense*' 'Button' 5 }
-if (-not $row) { $row = Find-El 'Storage Sense' 'Hyperlink' 4 }
-if (-not $row) { $row = Find-El '*Storage Sense*' 'Group' 4 }
-if ($row) { Log "storage sense row: $(Invoke-El $row)" }
-else { Log 'row not found, coordinate click'; [Mouse]::Click(826, 434) }
-$comboProbe = Find-El '*Run Storage Sense*' 'ComboBox' 25
-if ($comboProbe) { Log 'config page reached' } else { Log 'config page NOT detected' }
+Log 'open Storage Sense config via row label'
+$label = Find-El 'Storage Sense' 'Text' 8
+if ($label) { Log "row label: $(Invoke-El $label)" } else { Log 'row label not found' }
+$runBtn = Find-El '*Storage Sense now*' 'Button' 25
+if ($runBtn) { Log 'config page reached' } else { Log 'config page NOT detected' }
 Start-Sleep -Seconds 2
 Shot 'w9-02-storagesense-page.png'
 Dump-Tree 'sense'
 
-$t = Find-El 'Storage Sense' 'ToggleButton' 8
-if (-not $t) { $t = Find-El '*content cleanup*' 'ToggleButton' 4 }
-if (-not $t) { $t = Find-El '*Storage Sense*' 'ToggleButton' 4 }
-if (-not $t) { $t = Find-El '*' 'ToggleButton' 5; if ($t) { Log "using first ToggleButton: $($t.Current.Name)" } }
+$toggles = @(Find-All '*' 'Button' | Where-Object { (Get-ToggleState $_) -ge 0 })
+Log "toggle-pattern buttons on page: $($toggles.Count)"
+$t = $null
+foreach ($e in $toggles) { try { if ($e.Current.Name -like '*Storage Sense*' -or $e.Current.Name -like '*cleanup*') { $t = $e; break } } catch {} }
+if (-not $t -and $toggles.Count -gt 0) { $t = $toggles[0]; Log "fallback toggle: $($t.Current.Name)" }
 if ($t) {
-  $tp = $t.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
-  if ($tp.Current.ToggleState -eq 1) { $tp.Toggle(); Start-Sleep -Seconds 2; $tp.Toggle(); Log 'toggle cycled off-on for visibility' }
-  else { $tp.Toggle(); Log 'toggled ON' }
+  $st = Get-ToggleState $t
+  if ($st -eq 1) { Do-Toggle $t | Out-Null; Start-Sleep -Seconds 2; Log "cycled off for visibility: $(Do-Toggle $t)" }
+  else { Log "toggled ON: $(Do-Toggle $t)" }
 } else {
   Set-ItemProperty -Path $reg -Name '01' -Value 1 -Type DWord
-  Log 'toggle not found; registry 01=1'
+  Log 'no toggle found; registry 01=1'
 }
 Start-Sleep -Seconds 2
 
 $cb = Find-El '*temporary*' 'CheckBox' 5
+if (-not $cb) { $cb = Find-El '*temporary*' 'Button' 4 }
 if ($cb) {
-  $cp = $cb.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
-  if ($cp.Current.ToggleState -ne 1) { $cp.Toggle(); Log 'temp files checkbox ON' } else { Log 'temp files already ON' }
+  $st = Get-ToggleState $cb
+  if ($st -ne 1) { Log "temp files: $(Do-Toggle $cb)" } else { Log 'temp files already ON' }
 } else { Log 'temp files checkbox not found' }
 Start-Sleep -Seconds 1
 
-$combos = @()
-$win = Settings-Window
-if ($win) {
-  $all = $win.FindAll([System.Windows.Automation.TreeScope]::Subtree,
-    (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::ComboBox)))
-  foreach ($c in $all) { try { $combos += $c; Log "combo found: $($c.Current.Name)" } catch {} }
-}
 function Set-Combo($comboLike, $itemLike) {
-  $win = Settings-Window
-  if (-not $win) { return $false }
-  $all = $win.FindAll([System.Windows.Automation.TreeScope]::Subtree,
-    (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::ComboBox)))
-  $combo = $null
-  foreach ($c in $all) { try { if ($c.Current.Name -like $comboLike) { $combo = $c; break } } catch {} }
+  $combo = Find-El $comboLike 'ComboBox' 10
   if (-not $combo) { Log "combo not found: $comboLike"; return $false }
   if (-not (Click-El $combo)) { Log "combo click failed: $comboLike"; return $false }
-  Start-Sleep -Milliseconds 1200
+  Start-Sleep -Milliseconds 1300
   $item = $null
   $deadline2 = (Get-Date).AddSeconds(6)
   while ((Get-Date) -lt $deadline2) {
@@ -169,6 +156,8 @@ function Set-Combo($comboLike, $itemLike) {
   if (Click-El $item) { Log "set $comboLike to $itemLike"; return $true }
   Log "combo item click failed: $itemLike"; return $false
 }
+$combos = Find-All '*' 'ComboBox'
+foreach ($c in $combos) { try { Log "combo present: $($c.Current.Name)" } catch {} }
 Set-Combo '*Run Storage Sense*' '*Every week*' | Out-Null
 Start-Sleep -Seconds 1
 Set-Combo '*recycle bin*' '*30 days*' | Out-Null
@@ -186,8 +175,9 @@ Start-Sleep -Seconds 15
 Shot 'w9-04-after-run.png'
 
 Log 'back to Storage page'
-Start-Process 'ms-settings:storage'
-$null = Find-El '*Storage Sense*' 'Text' 25
+$back = Find-El 'Back' 'Button' 5
+if ($back) { Log "back: $(Invoke-El $back)" } else { Start-Process 'ms-settings:storage' }
+$null = Find-El 'Storage management' 'Text' 20
 Start-Sleep -Seconds 2
 Shot 'w9-05-storage-after.png'
 Log 'settings demo DONE'
