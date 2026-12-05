@@ -1,0 +1,5 @@
+Microsoft Windows Server 2025 Datacenter
+pre-uninstall done
+recording started 2026-12-05T20:28:28.7241948+00:00
+demo completed
+786432

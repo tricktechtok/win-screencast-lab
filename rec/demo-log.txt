@@ -1,0 +1,78 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261205202820
+Username: runnervmadfh8\runneradmin
+RunAs User: runnervmadfh8\runneradmin
+Configuration Name: 
+Machine: runnervmadfh8 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell -NoExit -ExecutionPolicy Bypass -File C:\rec\type-import.ps1
+Process ID: 6580
+PSVersion: 5.1.26100.33822
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.33822
+BuildVersion: 10.0.26100.33822
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+PS C:\Users\runneradmin>
+w
+i
+n
+g
+e
+t
+
+i
+m
+p
+o
+r
+t
+
+-
+i
+
+a
+p
+p
+s
+.
+j
+s
+o
+n
+
+(1/3) Found Google Chrome [Google.Chrome] Version 158.0.8127.108
+This application is licensed to you by its owner.
+Microsoft is not responsible for, nor does it grant any licenses to, third-party packages.
+Downloading https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi
+  ██████████████████████████████   168 MB /  168 MB
+Successfully verified installer hash
+Starting package install...
+Successfully installed
+
+(2/3) Found 7-Zip [7zip.7zip] Version 26.06
+This application is licensed to you by its owner.
+Microsoft is not responsible for, nor does it grant any licenses to, third-party packages.
+Downloading https://github.com/ip7z/7zip/releases/download/26.06/7z2606-x64.exe
+  ██████████████████████████████  1.58 MB / 1.58 MB
+Successfully verified installer hash
+Starting package install...
+Successfully installed
+
+(3/3) Found VLC media player [VideoLAN.VLC] Version 3.0.24
+This application is licensed to you by its owner.
+Microsoft is not responsible for, nor does it grant any licenses to, third-party packages.
+Downloading https://download.videolan.org/pub/videolan/vlc/3.0.24/win64/vlc-3.0.24-win64.exe
+  ██████████████████████████████  44.1 MB / 44.1 MB
+Successfully verified installer hash
+Starting package install...
+Successfully installed
+
+Import completed - all three apps installed.
+**********************
+Windows PowerShell transcript end
+End time: 20261205203031
+**********************
