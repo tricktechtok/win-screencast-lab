@@ -1,4 +1,5 @@
 $ErrorActionPreference = 'Continue'
+Start-Transcript -Path C:\rec\demo-log.txt -Force | Out-Null
 function Marker { New-Item -Path C:\rec\done-winget.marker -ItemType File -Force | Out-Null }
 try {
   Clear-Host
@@ -23,5 +24,6 @@ try {
   Write-Host ''
   Write-Host '== DONE ==' -ForegroundColor Green
 } finally {
+  Stop-Transcript | Out-Null
   Marker
 }

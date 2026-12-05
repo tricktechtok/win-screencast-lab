@@ -9,7 +9,7 @@ permissions:
 jobs:
   record:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -33,11 +33,22 @@ jobs:
           Start-Sleep -Seconds 2
           if ($wt) {
             Start-Process wt.exe -ArgumentList 'powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-winget.ps1'
+            'wt' | Out-File C:\rec\term.kind
           } else {
-            Start-Process powershell.exe -ArgumentList '-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-winget.ps1'
+            $term = Start-Process powershell.exe -PassThru -ArgumentList '-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-winget.ps1'
+            $term.Id | Out-File C:\rec\term.pid
+            'conhost' | Out-File C:\rec\term.kind
           }
+          Start-Sleep -Seconds 25
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $bmp = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $bmp.Size)
+          $bmp.Save('C:\rec\terminal-direct.png')
+          $g.Dispose(); $bmp.Dispose()
           $elapsed = 0
-          while (-not (Test-Path C:\rec\done-winget.marker) -and $elapsed -lt 720) { Start-Sleep -Seconds 5; $elapsed += 5 }
+          while (-not (Test-Path C:\rec\done-winget.marker) -and $elapsed -lt 900) { Start-Sleep -Seconds 5; $elapsed += 5 }
           "wait: ${elapsed}s marker=$(Test-Path C:\rec\done-winget.marker)" | Out-File C:\rec\notes.txt -Append
           Start-Sleep -Seconds 4
           if (-not $ff.HasExited) { Stop-Process -Id $ff.Id -Force }
@@ -52,9 +63,16 @@ jobs:
 
       - name: Record Settings Storage Sense attempt
         shell: pwsh
+        continue-on-error: true
         run: |
-          Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force
-          Get-Process powershell -ErrorAction SilentlyContinue | Stop-Process -Force
+          $kind = Get-Content C:\rec\term.kind -ErrorAction SilentlyContinue
+          if ($kind -eq 'wt') {
+            Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force
+          } else {
+            $tpid = Get-Content C:\rec\term.pid -ErrorAction SilentlyContinue
+            if ($tpid) { Stop-Process -Id ([int]$tpid) -Force -ErrorAction SilentlyContinue }
+          }
+          Start-Sleep -Seconds 2
           $ff = Start-Process ffmpeg -PassThru -WindowStyle Hidden -ArgumentList '-y','-f','gdigrab','-framerate','8','-i','desktop','-t','40','-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','C:\rec\settings-storagesense.mkv'
           Start-Sleep -Seconds 2
           Start-Process 'ms-settings:storagesense'
@@ -78,6 +96,7 @@ jobs:
           }
 
       - name: Upload recordings as artifact
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: recordings
@@ -86,6 +105,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Push recordings to recordings branch
+        if: ${{ always() }}
         shell: pwsh
         run: |
           git config user.name 'tricktechtok-ci'
