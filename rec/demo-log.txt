@@ -1,0 +1,40 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261205193018
+Username: runnervmadfh8\runneradmin
+RunAs User: runnervmadfh8\runneradmin
+Configuration Name: 
+Machine: runnervmadfh8 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell -NoExit -ExecutionPolicy Bypass -File C:\rec\demo-common.ps1
+Process ID: 8156
+PSVersion: 5.1.26100.33822
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.33822
+BuildVersion: 10.0.26100.33822
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+== winget version ==
+v1.11.510
+
+== install: VideoLAN.VLC ==
+The `msstore` source requires that you view the following agreements before using.
+Terms of Transaction: https://aka.ms/microsoft-store-terms-of-transaction
+The source requires the current machine's 2-letter geographic region to be sent to the backend service to function properly (ex. "US").
+
+Found VLC media player [VideoLAN.VLC] Version 3.0.24
+This application is licensed to you by its owner.
+Microsoft is not responsible for, nor does it grant any licenses to, third-party packages.
+Downloading https://download.videolan.org/pub/videolan/vlc/3.0.24/win64/vlc-3.0.24-win64.exe
+  ██████████████████████████████  44.1 MB / 44.1 MB
+Successfully verified installer hash
+Starting package install...
+Successfully installed
+
+== DONE ==
+**********************
+Windows PowerShell transcript end
+End time: 20261205193039
+**********************
