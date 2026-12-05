@@ -94,8 +94,9 @@ Log 'go received'
 Start-Sleep -Seconds 1
 
 $ws = New-Object -ComObject WScript.Shell
-$box = Find-El '*Search*' 'Edit' 12
-if (-not $box) { $box = Find-El '*' 'Edit' 8 }
+$box = Find-El 'Search apps' 'Edit' 12
+if (-not $box) { $box = Find-El '*Search apps*' 'Edit' 6 }
+if (-not $box) { $box = Find-El '*' 'Edit' 6 }
 if ($box) {
   if (Click-El $box) { Log 'search box clicked' } else { Log 'search box click failed' }
 } else { Log 'search box NOT found' }

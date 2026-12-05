@@ -85,32 +85,3 @@ jobs:
             C:\rec\elements-*.txt
           if-no-files-found: warn
 
-  probe67:
-    runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - name: Prep
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force C:\rec | Out-Null
-          Copy-Item scripts\*.ps1 C:\rec\
-          (Get-CimInstance Win32_OperatingSystem).Caption | Out-File C:\rec\notes.txt -Encoding ascii
-      - name: Set 1920x1080
-        shell: pwsh
-        run: |
-          powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
-      - name: Probe hotspot, wifi and GodMode
-        shell: pwsh
-        run: |
-          powershell -ExecutionPolicy Bypass -File C:\rec\probe67.ps1
-          Get-Content C:\rec\probe.txt | Out-File C:\rec\probe-copy.txt -Encoding ascii
-          exit 0
-      - uses: actions/upload-artifact@v4
-        with:
-          name: probe67
-          path: |
-            C:\rec\probe.txt
-            C:\rec\*.png
-            C:\rec\notes.txt
-          if-no-files-found: warn
