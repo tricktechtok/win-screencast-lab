@@ -63,30 +63,30 @@ jobs:
           $deadline = (Get-Date).AddSeconds(180)
           while (-not (Test-Path C:\rec\ui-ready.marker) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
           if (Test-Path C:\rec\ui-ready.marker) { "ui ready" | Out-File C:\rec\notes.txt -Append } else { "UI NOT READY" | Out-File C:\rec\notes.txt -Append }
-      - name: Start recording
+      - name: Record in foreground
         shell: pwsh
         run: |
-          Start-Process -FilePath ffmpeg -ArgumentList '-y','-f','gdigrab','-framerate','30','-video_size','1920x1080','-i','desktop','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','C:\rec\demo.mkv' -WindowStyle Hidden
           Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff' | Out-File C:\rec\recstart.txt -Encoding ascii
-          Start-Sleep -Seconds 3
-          'go' | Out-File C:\rec\go.marker -Encoding ascii
-      - name: Wait for demo and finish
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-Command','Start-Sleep -Seconds 5; Set-Content -Path C:\rec\go.marker -Value go'
+          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 110 C:\rec\demo.mkv 2> C:\rec\ffmpeg.log
+          "ffmpeg exit: $LASTEXITCODE" | Out-File C:\rec\notes.txt -Append
+          powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
+          if (Test-Path C:\rec\demo.mkv) {
+            (Get-Item C:\rec\demo.mkv).Length | Out-File C:\rec\notes.txt -Append
+            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w9v2-full.mp4 | Out-Null
+          }
+          exit 0
+      - name: Wait for demo, cut per-beat clips
         shell: pwsh
         run: |
-          $deadline = (Get-Date).AddSeconds(600)
+          $deadline = (Get-Date).AddSeconds(180)
           while ((Get-Date) -lt $deadline) {
             if (Test-Path C:\rec\done.marker) { break }
             Start-Sleep -Seconds 5
           }
           if (Test-Path C:\rec\done.marker) { "demo completed" | Out-File C:\rec\notes.txt -Append } else { "demo TIMED OUT" | Out-File C:\rec\notes.txt -Append }
-          powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
-          Get-Process -Name ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Sleep -Seconds 4
-          if (Test-Path C:\rec\demo.mkv) {
-            (Get-Item C:\rec\demo.mkv).Length | Out-File C:\rec\notes.txt -Append
-            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w9v2-full.mp4 | Out-Null
-            powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w9v2'
-          }
+          powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w9v2'
+          Get-ChildItem C:\rec\w9v2-*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\clip-sizes.txt -Encoding ascii
           exit 0
       - uses: actions/upload-artifact@v4
         with:
@@ -99,6 +99,10 @@ jobs:
             C:\rec\junk.txt
             C:\rec\beats.txt
             C:\rec\cutlog.txt
+            C:\rec\clip-sizes.txt
+            C:\rec\ffmpeg.log
+            C:\rec\clip-sizes.txt
+            C:\rec\ffmpeg.log
             C:\rec\elements-*.txt
           if-no-files-found: warn
 
@@ -139,30 +143,30 @@ jobs:
           if (Test-Path C:\rec\ui-ready.marker) { "prompt ready" | Out-File C:\rec\notes.txt -Append } else { "PROMPT NOT READY" | Out-File C:\rec\notes.txt -Append }
           Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\hide-installers.ps1','-Seconds','900'
           Start-Sleep -Seconds 2
-      - name: Start recording at prompt
+      - name: Record in foreground
         shell: pwsh
         run: |
-          Start-Process -FilePath ffmpeg -ArgumentList '-y','-f','gdigrab','-framerate','30','-video_size','1920x1080','-i','desktop','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','C:\rec\demo.mkv' -WindowStyle Hidden
           Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff' | Out-File C:\rec\recstart.txt -Encoding ascii
-          Start-Sleep -Seconds 4
-          'go' | Out-File C:\rec\go.marker -Encoding ascii
-      - name: Wait for demo and finish
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-Command','Start-Sleep -Seconds 5; Set-Content -Path C:\rec\go.marker -Value go'
+          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 300 C:\rec\demo.mkv 2> C:\rec\ffmpeg.log
+          "ffmpeg exit: $LASTEXITCODE" | Out-File C:\rec\notes.txt -Append
+          powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
+          if (Test-Path C:\rec\demo.mkv) {
+            (Get-Item C:\rec\demo.mkv).Length | Out-File C:\rec\notes.txt -Append
+            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w5type2-full.mp4 | Out-Null
+          }
+          exit 0
+      - name: Wait for demo, cut per-beat clips
         shell: pwsh
         run: |
-          $deadline = (Get-Date).AddSeconds(600)
+          $deadline = (Get-Date).AddSeconds(180)
           while ((Get-Date) -lt $deadline) {
             if (Test-Path C:\rec\done.marker) { break }
             Start-Sleep -Seconds 5
           }
           if (Test-Path C:\rec\done.marker) { "demo completed" | Out-File C:\rec\notes.txt -Append } else { "demo TIMED OUT" | Out-File C:\rec\notes.txt -Append }
-          powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
-          Get-Process -Name ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Sleep -Seconds 4
-          if (Test-Path C:\rec\demo.mkv) {
-            (Get-Item C:\rec\demo.mkv).Length | Out-File C:\rec\notes.txt -Append
-            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w5type2-full.mp4 | Out-Null
-            powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w5type2'
-          }
+          powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w5type2'
+          Get-ChildItem C:\rec\w5type2-*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\clip-sizes.txt -Encoding ascii
           exit 0
       - uses: actions/upload-artifact@v4
         with:
@@ -174,6 +178,10 @@ jobs:
             C:\rec\progress.txt
             C:\rec\beats.txt
             C:\rec\cutlog.txt
+            C:\rec\clip-sizes.txt
+            C:\rec\ffmpeg.log
+            C:\rec\clip-sizes.txt
+            C:\rec\ffmpeg.log
             C:\rec\demo-log.txt
           if-no-files-found: warn
 
@@ -216,30 +224,30 @@ jobs:
           if (Test-Path C:\rec\ui-ready.marker) { "prompt ready" | Out-File C:\rec\notes.txt -Append } else { "PROMPT NOT READY" | Out-File C:\rec\notes.txt -Append }
           Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\hide-installers.ps1','-Seconds','900'
           Start-Sleep -Seconds 2
-      - name: Start recording at prompt
+      - name: Record in foreground
         shell: pwsh
         run: |
-          Start-Process -FilePath ffmpeg -ArgumentList '-y','-f','gdigrab','-framerate','30','-video_size','1920x1080','-i','desktop','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','C:\rec\demo.mkv' -WindowStyle Hidden
           Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff' | Out-File C:\rec\recstart.txt -Encoding ascii
-          Start-Sleep -Seconds 4
-          'go' | Out-File C:\rec\go.marker -Encoding ascii
-      - name: Wait for demo and finish
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-Command','Start-Sleep -Seconds 5; Set-Content -Path C:\rec\go.marker -Value go'
+          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 200 C:\rec\demo.mkv 2> C:\rec\ffmpeg.log
+          "ffmpeg exit: $LASTEXITCODE" | Out-File C:\rec\notes.txt -Append
+          powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
+          if (Test-Path C:\rec\demo.mkv) {
+            (Get-Item C:\rec\demo.mkv).Length | Out-File C:\rec\notes.txt -Append
+            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w5imp2-full.mp4 | Out-Null
+          }
+          exit 0
+      - name: Wait for demo, cut per-beat clips
         shell: pwsh
         run: |
-          $deadline = (Get-Date).AddSeconds(600)
+          $deadline = (Get-Date).AddSeconds(180)
           while ((Get-Date) -lt $deadline) {
             if (Test-Path C:\rec\done.marker) { break }
             Start-Sleep -Seconds 5
           }
           if (Test-Path C:\rec\done.marker) { "demo completed" | Out-File C:\rec\notes.txt -Append } else { "demo TIMED OUT" | Out-File C:\rec\notes.txt -Append }
-          powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
-          Get-Process -Name ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Sleep -Seconds 4
-          if (Test-Path C:\rec\demo.mkv) {
-            (Get-Item C:\rec\demo.mkv).Length | Out-File C:\rec\notes.txt -Append
-            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w5imp2-full.mp4 | Out-Null
-            powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w5imp2'
-          }
+          powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w5imp2'
+          Get-ChildItem C:\rec\w5imp2-*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\clip-sizes.txt -Encoding ascii
           exit 0
       - uses: actions/upload-artifact@v4
         with:
@@ -251,5 +259,9 @@ jobs:
             C:\rec\progress.txt
             C:\rec\beats.txt
             C:\rec\cutlog.txt
+            C:\rec\clip-sizes.txt
+            C:\rec\ffmpeg.log
+            C:\rec\clip-sizes.txt
+            C:\rec\ffmpeg.log
             C:\rec\demo-log.txt
           if-no-files-found: warn
