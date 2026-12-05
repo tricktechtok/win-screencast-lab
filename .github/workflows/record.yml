@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  w7god:
+  w6apps2:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -19,6 +19,14 @@ jobs:
           New-Item -ItemType Directory -Force C:\rec | Out-Null
           Copy-Item scripts\*.ps1 C:\rec\
           (Get-CimInstance Win32_OperatingSystem).Caption | Out-File C:\rec\notes.txt -Encoding ascii
+      - name: Hidden prep - install the three apps
+        shell: pwsh
+        run: |
+          winget install --id Google.Chrome -e --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
+          winget install --id 7zip.7zip -e --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
+          winget install --id VideoLAN.VLC -e --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
+          winget list --id VideoLAN.VLC --accept-source-agreements | Out-File C:\rec\notes.txt -Append
+          exit 0
       - name: Set 1920x1080
         shell: pwsh
         run: |
@@ -26,26 +34,26 @@ jobs:
       - name: Install ffmpeg
         shell: pwsh
         run: choco install ffmpeg --no-progress -y
-      - name: Launch GodMode automation hidden
+      - name: Launch installed apps automation hidden
         shell: pwsh
         run: |
           (New-Object -ComObject Shell.Application).MinimizeAll()
           Start-Sleep -Seconds 1
-          Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\w7god.ps1'
-          $deadline = (Get-Date).AddSeconds(120)
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\w6apps2.ps1'
+          $deadline = (Get-Date).AddSeconds(240)
           while (-not (Test-Path C:\rec\ui-ready.marker) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
           if (Test-Path C:\rec\ui-ready.marker) { "ui ready" | Out-File C:\rec\notes.txt -Append } else { "UI NOT READY" | Out-File C:\rec\notes.txt -Append }
       - name: Record in foreground
         shell: pwsh
         run: |
           Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff' | Out-File C:\rec\recstart.txt -Encoding ascii
-          Start-Process powershell -WindowStyle Hidden -ArgumentList '-Command','Start-Sleep -Seconds 4; Set-Content -Path C:\rec\go.marker -Value go'
-          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 50 C:\rec\demo.mkv 2> C:\rec\ffmpeg.log
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-Command','Start-Sleep -Seconds 5; Set-Content -Path C:\rec\go.marker -Value go'
+          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 62 C:\rec\demo.mkv 2> C:\rec\ffmpeg.log
           "ffmpeg exit: $LASTEXITCODE" | Out-File C:\rec\notes.txt -Append
           powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
           if (Test-Path C:\rec\demo.mkv) {
             (Get-Item C:\rec\demo.mkv).Length | Out-File C:\rec\notes.txt -Append
-            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w7god-full.mp4 | Out-Null
+            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w6apps2-full.mp4 | Out-Null
           }
           exit 0
       - name: Wait for demo, cut per-beat clips
@@ -57,15 +65,15 @@ jobs:
             Start-Sleep -Seconds 5
           }
           if (Test-Path C:\rec\done.marker) { "demo completed" | Out-File C:\rec\notes.txt -Append } else { "demo TIMED OUT" | Out-File C:\rec\notes.txt -Append }
-          powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w7god'
-          Get-ChildItem C:\rec\w7god-*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\clip-sizes.txt -Encoding ascii
+          powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w6apps2'
+          Get-ChildItem C:\rec\w6apps2-*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\clip-sizes.txt -Encoding ascii
           exit 0
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
-          name: w7god
+          name: w6apps2
           path: |
-            C:\rec\w7god-*.mp4
+            C:\rec\w6apps2-*.mp4
             C:\rec\*.png
             C:\rec\notes.txt
             C:\rec\progress.txt
@@ -73,9 +81,10 @@ jobs:
             C:\rec\cutlog.txt
             C:\rec\clip-sizes.txt
             C:\rec\ffmpeg.log
+            C:\rec\elements-*.txt
           if-no-files-found: warn
 
-  w6arm:
+  w6arm2:
     runs-on: windows-11-arm
     timeout-minutes: 25
     steps:
@@ -85,12 +94,12 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force C:\rec | Out-Null
           Copy-Item scripts\*.ps1 C:\rec\
-          powershell -ExecutionPolicy Bypass -File scripts\w6arm.ps1
+          powershell -ExecutionPolicy Bypass -File scripts\w6arm2.ps1
           exit 0
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
-          name: w6arm
+          name: w6arm2
           path: |
             C:\rec\arm-*.png
             C:\rec\arm-probe.txt
