@@ -1,0 +1,99 @@
+name: record-windows-screens
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  record:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ffmpeg
+        shell: pwsh
+        run: |
+          choco install ffmpeg --no-progress -y
+          ffmpeg -version | Select-Object -First 1
+
+      - name: Record Terminal and winget demo
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\rec | Out-Null
+          Copy-Item scripts\demo-winget.ps1 C:\rec\
+          (Get-CimInstance Win32_OperatingSystem).Caption | Out-File C:\rec\notes.txt
+          $wt = Get-Command wt.exe -ErrorAction SilentlyContinue
+          if ($wt) { "wt.exe: $($wt.Source)" | Out-File C:\rec\notes.txt -Append } else { "wt.exe: NOT FOUND" | Out-File C:\rec\notes.txt -Append }
+          $wg = Get-Command winget.exe -ErrorAction SilentlyContinue
+          if ($wg) { "winget: $($wg.Source)" | Out-File C:\rec\notes.txt -Append } else { "winget: NOT FOUND" | Out-File C:\rec\notes.txt -Append }
+          $ff = Start-Process ffmpeg -PassThru -WindowStyle Hidden -ArgumentList '-y','-f','gdigrab','-framerate','8','-i','desktop','-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','C:\rec\terminal-winget.mkv'
+          Start-Sleep -Seconds 2
+          if ($wt) {
+            Start-Process wt.exe -ArgumentList 'powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-winget.ps1'
+          } else {
+            Start-Process powershell.exe -ArgumentList '-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\demo-winget.ps1'
+          }
+          $elapsed = 0
+          while (-not (Test-Path C:\rec\done-winget.marker) -and $elapsed -lt 720) { Start-Sleep -Seconds 5; $elapsed += 5 }
+          "wait: ${elapsed}s marker=$(Test-Path C:\rec\done-winget.marker)" | Out-File C:\rec\notes.txt -Append
+          Start-Sleep -Seconds 4
+          if (-not $ff.HasExited) { Stop-Process -Id $ff.Id -Force }
+          Start-Sleep -Seconds 2
+          if (Test-Path C:\rec\terminal-winget.mkv) {
+            ffmpeg -y -i C:\rec\terminal-winget.mkv -c copy C:\rec\terminal-winget.mp4 2>&1 | Select-Object -Last 2 | Out-File C:\rec\notes.txt -Append
+            ffmpeg -y -ss 10 -i C:\rec\terminal-winget.mkv -frames:v 1 C:\rec\frame-terminal-1.png 2>$null
+            ffmpeg -y -sseof -12 -i C:\rec\terminal-winget.mkv -frames:v 1 C:\rec\frame-terminal-2.png 2>$null
+          } else {
+            "MKV NOT CREATED" | Out-File C:\rec\notes.txt -Append
+          }
+
+      - name: Record Settings Storage Sense attempt
+        shell: pwsh
+        run: |
+          Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force
+          Get-Process powershell -ErrorAction SilentlyContinue | Stop-Process -Force
+          $ff = Start-Process ffmpeg -PassThru -WindowStyle Hidden -ArgumentList '-y','-f','gdigrab','-framerate','8','-i','desktop','-t','40','-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','C:\rec\settings-storagesense.mkv'
+          Start-Sleep -Seconds 2
+          Start-Process 'ms-settings:storagesense'
+          Start-Sleep -Seconds 10
+          $sp = Get-Process SystemSettings -ErrorAction SilentlyContinue
+          if ($sp) { "SystemSettings process: RUNNING" | Out-File C:\rec\notes.txt -Append } else { "SystemSettings process: NOT RUNNING (ms-settings:storagesense did not open)" | Out-File C:\rec\notes.txt -Append }
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          "VirtualScreen: $($vs.Width)x$($vs.Height)" | Out-File C:\rec\notes.txt -Append
+          $bmp = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $bmp.Size)
+          $bmp.Save('C:\rec\settings-direct.png')
+          $g.Dispose(); $bmp.Dispose()
+          Start-Sleep -Seconds 32
+          if (-not $ff.HasExited) { Stop-Process -Id $ff.Id -Force }
+          Start-Sleep -Seconds 2
+          if (Test-Path C:\rec\settings-storagesense.mkv) {
+            ffmpeg -y -i C:\rec\settings-storagesense.mkv -c copy C:\rec\settings-storagesense.mp4 2>$null
+            ffmpeg -y -ss 12 -i C:\rec\settings-storagesense.mkv -frames:v 1 C:\rec\frame-settings-1.png 2>$null
+          }
+
+      - name: Upload recordings as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: recordings
+          path: C:\rec\
+          retention-days: 5
+          if-no-files-found: warn
+
+      - name: Push recordings to recordings branch
+        shell: pwsh
+        run: |
+          git config user.name 'tricktechtok-ci'
+          git config user.email 'tricktechtok@users.noreply.github.com'
+          git checkout --orphan recordings
+          git rm -rf . 2>$null | Out-Null
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item C:\rec\* out\ -Force
+          git add out
+          git commit -m 'screen recordings'
+          git push -f origin recordings
