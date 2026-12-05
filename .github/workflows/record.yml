@@ -28,6 +28,7 @@ jobs:
           winget uninstall --id 7zip.7zip -e --disable-interactivity --accept-source-agreements | Out-Null
           winget uninstall --id VideoLAN.VLC -e --disable-interactivity --accept-source-agreements | Out-Null
           "pre-uninstall done" | Out-File C:\rec\notes.txt -Append
+          exit 0
       - name: Set 1920x1080
         shell: pwsh
         run: |
