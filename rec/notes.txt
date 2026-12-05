@@ -1,0 +1,65 @@
+Microsoft Windows Server 2025 Datacenter
+
+   - 
+                                                                                                                        
+
+  ███████▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  1024 KB / 3.93 MB
+  ███████████████▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  2.00 MB / 3.93 MB
+  ██████████████████████▒▒▒▒▒▒▒▒  3.00 MB / 3.93 MB
+  ██████████████████████████████  3.93 MB / 3.93 MB
+                                                                                                                        
+
+  ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  0%
+  ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  0%
+  ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  1%
+  ███████████████████▒▒▒▒▒▒▒▒▒▒▒  66%
+  ██████████████████████▒▒▒▒▒▒▒▒  74%
+  ██████████████████████▒▒▒▒▒▒▒▒  76%
+  █████████████████████████▒▒▒▒▒  84%
+  ███████████████████████████▒▒▒  93%
+  ███████████████████████████▒▒▒  93%
+  ██████████████████████████████  100%
+                                                                                                                        
+The `msstore` source requires that you view the following agreements before using.
+Terms of Transaction: https://aka.ms/microsoft-store-terms-of-transaction
+The source requires the current machine's 2-letter geographic region to be sent to the backend service to function properly (ex. "US").
+
+
+   - 
+                                                                                                                        
+Found Google Chrome [Google.Chrome]
+Starting package uninstall...
+
+   - 
+   \ 
+   | 
+   / 
+   - 
+   \ 
+   | 
+   / 
+   - 
+   \ 
+   | 
+   / 
+   - 
+                                                                                                                        
+Successfully uninstalled
+
+   - 
+                                                                                                                        
+
+   - 
+                                                                                                                        
+Found 7-Zip 26.06 (x64) [7zip.7zip]
+Starting package uninstall...
+
+   - 
+                                                                                                                        
+Successfully uninstalled
+pre-uninstall done
+recording started 2026-12-05T20:23:04.4410192+00:00
+import phase started 2026-12-05T20:25:22.5648378+00:00
+import winget killed at 100s cap
+demo completed
+4718592

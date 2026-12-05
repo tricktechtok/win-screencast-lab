@@ -1,0 +1,7 @@
+start
+chrome done
+7zip done
+vlc done
+export done
+cat done
+import done

@@ -1,0 +1,404 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261205202256
+Username: runnervmadfh8\runneradmin
+RunAs User: runnervmadfh8\runneradmin
+Configuration Name: 
+Machine: runnervmadfh8 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell -NoExit -ExecutionPolicy Bypass -File C:\rec\type-demo.ps1
+Process ID: 1900
+PSVersion: 5.1.26100.33822
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.33822
+BuildVersion: 10.0.26100.33822
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+PS C:\Users\runneradmin>
+w
+i
+n
+g
+e
+t
+
+i
+n
+s
+t
+a
+l
+l
+
+G
+o
+o
+g
+l
+e
+.
+C
+h
+r
+o
+m
+e
+
+Found Google Chrome [Google.Chrome] Version 158.0.8127.108
+This application is licensed to you by its owner.
+Microsoft is not responsible for, nor does it grant any licenses to, third-party packages.
+Downloading https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi
+  ██████████████████████████████   168 MB /  168 MB
+Successfully verified installer hash
+Starting package install...
+Successfully installed
+
+PS C:\Users\runneradmin>
+w
+i
+n
+g
+e
+t
+
+i
+n
+s
+t
+a
+l
+l
+
+7
+z
+i
+p
+.
+7
+z
+i
+p
+
+Found 7-Zip [7zip.7zip] Version 26.06
+This application is licensed to you by its owner.
+Microsoft is not responsible for, nor does it grant any licenses to, third-party packages.
+Downloading https://github.com/ip7z/7zip/releases/download/26.06/7z2606-x64.exe
+  ██████████████████████████████  1.58 MB / 1.58 MB
+Successfully verified installer hash
+Starting package install...
+Successfully installed
+
+PS C:\Users\runneradmin>
+w
+i
+n
+g
+e
+t
+
+i
+n
+s
+t
+a
+l
+l
+
+V
+i
+d
+e
+o
+L
+A
+N
+.
+V
+L
+C
+
+Found VLC media player [VideoLAN.VLC] Version 3.0.24
+This application is licensed to you by its owner.
+Microsoft is not responsible for, nor does it grant any licenses to, third-party packages.
+Downloading https://download.videolan.org/pub/videolan/vlc/3.0.24/win64/vlc-3.0.24-win64.exe
+  ██████████████████████████████  44.1 MB / 44.1 MB
+Successfully verified installer hash
+Starting package install...
+Successfully installed
+
+PS C:\Users\runneradmin>
+w
+i
+n
+g
+e
+t
+
+e
+x
+p
+o
+r
+t
+
+-
+o
+
+a
+p
+p
+s
+.
+j
+s
+o
+n
+
+Installed package is not available from any source: Mozilla Firefox (x64 en-US)
+Installed package is not available from any source: Mozilla Maintenance Service
+Installed package is not available from any source: Microsoft Windows Application Compatibility Fix Database
+Installed package is not available from any source: Microsoft Visual Studio Installer
+Installed package is not available from any source: Microsoft System CLR Types for SQL Server 2016
+Installed package is not available from any source: IIS 10.0 Express
+Installed package is not available from any source: PowerShell Extensions for SQL Server 2016
+Installed package is not available from any source: Microsoft SQL Server 2016 Management Objects  (x64)
+Installed package is not available from any source: Microsoft .NET SDK 11.0.100 (x64) from Visual Studio
+Installed package is not available from any source: Microsoft SQL Server 2025 LocalDB
+Installed package is not available from any source: vs_CoreEditorFonts
+Installed package is not available from any source: Windows SDK AddOn
+Installed package is not available from any source: Windows Software Development Kit - Windows 10.0.26100.9457
+Installed package is not available from any source: Microsoft Visual Studio Tools for Applications 2022
+Installed package is not available from any source: Microsoft Edge
+Installed package is not available from any source: Windows Security
+Installed package is not available from any source: Feedback Hub
+Installed package is not available from any source: Windows Package Manager Source (winget) V2
+
+PS C:\Users\runneradmin>
+t
+y
+p
+e
+
+a
+p
+p
+s
+.
+j
+s
+o
+n
+
+{
+	"$schema" : "https://aka.ms/winget-packages.schema.2.0.json",
+	"CreationDate" : "2026-12-05T20:25:15.592-00:00",
+	"Sources" :
+	[
+		{
+			"Packages" :
+			[
+				{
+					"PackageIdentifier" : "7zip.7zip"
+				},
+				{
+					"PackageIdentifier" : "Git.Git"
+				},
+				{
+					"PackageIdentifier" : "ImageMagick.ImageMagick"
+				},
+				{
+					"PackageIdentifier" : "Anaconda.Miniconda3"
+				},
+				{
+					"PackageIdentifier" : "ShiningLight.OpenSSL.Dev"
+				},
+				{
+					"PackageIdentifier" : "PostgreSQL.PostgreSQL.17"
+				},
+				{
+					"PackageIdentifier" : "RProject.R"
+				},
+				{
+					"PackageIdentifier" : "RProject.Rtools"
+				},
+				{
+					"PackageIdentifier" : "Unity.UnityHub"
+				},
+				{
+					"PackageIdentifier" : "VideoLAN.VLC"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.msodbcsql.17"
+				},
+				{
+					"PackageIdentifier" : "StrawberryPerl.StrawberryPerl"
+				},
+				{
+					"PackageIdentifier" : "MongoDB.Shell"
+				},
+				{
+					"PackageIdentifier" : "Oracle.MySQL"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.PowerShell"
+				},
+				{
+					"PackageIdentifier" : "Kitware.CMake"
+				},
+				{
+					"PackageIdentifier" : "OpenJS.NodeJS.22"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.ServiceFabricSDK"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.webpicmd"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.Azure.CosmosEmulator"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.CLRTypesSQLServer.2019"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.AzureCLI"
+				},
+				{
+					"PackageIdentifier" : "Google.Chrome"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.SQLServer.OLEDBDriver.19"
+				},
+				{
+					"PackageIdentifier" : "GitHub.cli"
+				},
+				{
+					"PackageIdentifier" : "Amazon.SAM-CLI"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.SqlPackage.NETFramework"
+				},
+				{
+					"PackageIdentifier" : "MongoDB.Server"
+				},
+				{
+					"PackageIdentifier" : "Amazon.AWSCLI"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.WebDeploy"
+				},
+				{
+					"PackageIdentifier" : "JRSoftware.InnoSetup"
+				},
+				{
+					"PackageIdentifier" : "LLVM.LLVM"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.EdgeWebView2Runtime"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.VisualStudio.Enterprise"
+				},
+				{
+					"PackageIdentifier" : "Python.Launcher"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.WindowsApplicationDriver"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.Edge"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.DataTools.IntegrationServices"
+				},
+				{
+					"PackageIdentifier" : "WiXToolset.WiXToolset"
+				},
+				{
+					"PackageIdentifier" : "sbt.sbt"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.VCRedist.2015+.x86"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.VCRedist.2015+.x64"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.WindowsSDK.10.0.26100"
+				},
+				{
+					"PackageIdentifier" : "Amazon.SessionManagerPlugin"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.VCRedist.2013.x64"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.AppInstaller"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.UI.Xaml.2.8"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.VCLibs.Desktop.14"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.VCLibs.14"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.WindowsTerminal"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.WSL"
+				}
+			],
+			"SourceDetails" :
+			{
+				"Argument" : "https://cdn.winget.microsoft.com/cache",
+				"Identifier" : "Microsoft.Winget.Source_8wekyb3d8bbwe",
+				"Name" : "winget",
+				"Type" : "Microsoft.PreIndexed.Package"
+			}
+		}
+	],
+	"WinGetVersion" : "1.11.510"
+}
+
+PS C:\Users\runneradmin>
+w
+i
+n
+g
+e
+t
+
+i
+m
+p
+o
+r
+t
+
+-
+i
+
+a
+p
+p
+s
+.
+j
+s
+o
+n
+
+   |
+
+Stopping the import here for the demo: this manifest covers every package on the machine, so a full import would take a very long time.
+
+All commands completed.
+**********************
+Windows PowerShell transcript end
+End time: 20261205202703
+**********************
