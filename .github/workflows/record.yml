@@ -22,24 +22,8 @@ jobs:
       - name: Hidden prep - 3-app manifest and uninstall
         shell: pwsh
         run: |
-          $manifest = @'
-{
-  "$schema": "https://aka.ms/winget-packages.schema.2.0.json",
-  "CreationDate": "2026-12-05T00:00:00.000-00:00",
-  "Sources": [
-    {
-      "Packages": [
-        { "PackageIdentifier": "Google.Chrome" },
-        { "PackageIdentifier": "7zip.7zip" },
-        { "PackageIdentifier": "VideoLAN.VLC" }
-      ],
-      "SourceDetails": { "Argument": "https://cdn.winget.microsoft.com/cache", "Identifier": "Microsoft.Winget.Source_8wekyb3d8bbwe", "Name": "winget", "Type": "Microsoft.PreIndexed.Package" }
-    }
-  ],
-  "WinGetVersion": "1.12.350"
-}
-'@
-          $manifest | Set-Content "$env:USERPROFILE\apps.json" -Encoding UTF8
+          $json = '{"$schema":"https://aka.ms/winget-packages.schema.2.0.json","CreationDate":"2026-12-05T00:00:00.000-00:00","Sources":[{"Packages":[{"PackageIdentifier":"Google.Chrome"},{"PackageIdentifier":"7zip.7zip"},{"PackageIdentifier":"VideoLAN.VLC"}],"SourceDetails":{"Argument":"https://cdn.winget.microsoft.com/cache","Identifier":"Microsoft.Winget.Source_8wekyb3d8bbwe","Name":"winget","Type":"Microsoft.PreIndexed.Package"}}],"WinGetVersion":"1.12.350"}'
+          $json | Set-Content "$env:USERPROFILE\apps.json" -Encoding UTF8
           winget uninstall --id Google.Chrome -e --disable-interactivity --accept-source-agreements | Out-Null
           winget uninstall --id 7zip.7zip -e --disable-interactivity --accept-source-agreements | Out-Null
           winget uninstall --id VideoLAN.VLC -e --disable-interactivity --accept-source-agreements | Out-Null
