@@ -29,10 +29,24 @@ function Shot($name) {
 }
 $AE = [System.Windows.Automation.AutomationElement]
 function Settings-Window {
-  $proc = Get-Process SystemSettings -ErrorAction SilentlyContinue | Select-Object -First 1
-  if (-not $proc) { return $null }
-  return $AE::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children,
-    (New-Object System.Windows.Automation.PropertyCondition($AE::ProcessIdProperty, $proc.Id)))
+  $kids = $AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children,
+    [System.Windows.Automation.Condition]::TrueCondition)
+  $firstAfw = $null
+  foreach ($w in $kids) {
+    try {
+      $n = $w.Current.Name; $c = $w.Current.ClassName
+      if ($n -eq 'Settings') { return $w }
+      if ($c -eq 'ApplicationFrameWindow' -and -not $firstAfw) { $firstAfw = $w }
+    } catch {}
+  }
+  return $firstAfw
+}
+function Dump-TopWindows {
+  $kids = $AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children,
+    [System.Windows.Automation.Condition]::TrueCondition)
+  foreach ($w in $kids) {
+    try { "$($w.Current.Name) | $($w.Current.ClassName) | pid=$($w.Current.ProcessId)" | Out-File C:\rec\topwindows.txt -Append -Encoding utf8 } catch {}
+  }
 }
 function Dump-Tree($tag) {
   $win = Settings-Window
@@ -75,8 +89,10 @@ $reg = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\
 if (-not (Test-Path $reg)) { New-Item -Path $reg -Force | Out-Null }
 
 Log 'open Storage page'
+Dump-TopWindows
 Start-Process 'ms-settings:storage'
-Start-Sleep -Seconds 9
+$null = Find-El '*Storage Sense*' 'Text' 30
+Start-Sleep -Seconds 2
 Shot 'w9-01-storage-page.png'
 Dump-Tree 'storage'
 
@@ -86,7 +102,8 @@ if (-not $row) { $row = Find-El '*Storage Sense*' 'Button' 4 }
 if (-not $row) { $row = Find-El 'Storage Sense' 'Hyperlink' 4 }
 if ($row) { Log "storage sense row: $(Invoke-El $row)" }
 else { Log 'row not found, coordinate click'; [Mouse]::Click(826, 434) }
-Start-Sleep -Seconds 6
+$null = Find-El '*Run Storage Sense*' 'ComboBox' 25
+Start-Sleep -Seconds 2
 Shot 'w9-02-storagesense-page.png'
 Dump-Tree 'sense'
 
@@ -150,6 +167,7 @@ Shot 'w9-04-after-run.png'
 
 Log 'back to Storage page'
 Start-Process 'ms-settings:storage'
-Start-Sleep -Seconds 8
+$null = Find-El '*Storage Sense*' 'Text' 25
+Start-Sleep -Seconds 2
 Shot 'w9-05-storage-after.png'
 Log 'settings demo DONE'
