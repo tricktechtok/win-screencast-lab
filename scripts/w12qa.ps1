@@ -40,7 +40,11 @@ try {
   $bytes = $sr.Settings
   $bytes[8] = $bytes[8] -bor 0x01
   Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StuckRects3' -Name Settings -Value $bytes
-  Log 'taskbar auto-hide set'
+  taskkill /f /im explorer.exe 2>$null | Out-Null
+  Start-Sleep -Seconds 2
+  Start-Process explorer.exe
+  Start-Sleep -Seconds 4
+  Log 'taskbar auto-hide set and explorer restarted'
 } catch { Log "taskbar auto-hide failed: $($_.Exception.Message)" }
 # 3. close the paging-file System Properties popup
 foreach ($t in @('System Properties')) {
@@ -64,7 +68,7 @@ foreach ($w in $AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::C
 }
 Log "quick assist hwnd: $hwnd"
 if ($hwnd -ne [IntPtr]::Zero) {
-  [Q12]::SetWindowPos($hwnd, [IntPtr]::Zero, 680, 60, 560, 940, 0x0040) | Out-Null
+  [Q12]::SetWindowPos($hwnd, [IntPtr]::Zero, 710, 60, 500, 900, 0x0040) | Out-Null
   [Q12]::SetForegroundWindow($hwnd) | Out-Null
 }
 Start-Sleep -Seconds 3

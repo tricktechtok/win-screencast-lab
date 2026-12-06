@@ -8,93 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  w5exp3:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Prep
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force C:\rec | Out-Null
-          Copy-Item scripts\*.ps1 C:\rec\
-          (Get-CimInstance Win32_OperatingSystem).Caption | Out-File C:\rec\notes.txt -Encoding ascii
-          $errs = $null
-          [System.Management.Automation.Language.Parser]::ParseFile('C:\rec\w5exp3.ps1', [ref]$null, [ref]$errs) | Out-Null
-          if ($errs -and $errs.Count -gt 0) { $errs | ForEach-Object { "PARSE ERROR line $($_.Extent.StartLineNumber): $($_.Message)" }; throw 'parse errors' }
-          "parse ok" | Out-File C:\rec\notes.txt -Append
-      - name: Show file extensions, accept agreements, remove the apps
-        shell: pwsh
-        run: |
-          Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name HideFileExt -Value 0
-          taskkill /f /im explorer.exe 2>$null | Out-Null
-          Start-Sleep -Seconds 2
-          Start-Process explorer.exe
-          Start-Sleep -Seconds 3
-          winget install --id 7zip.7zip -e --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
-          winget install --id VideoLAN.VLC -e --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
-          winget uninstall --id 7zip.7zip -e --force --disable-interactivity --accept-source-agreements | Out-Null
-          winget uninstall --id VideoLAN.VLC -e --force --disable-interactivity --accept-source-agreements | Out-Null
-          if (Test-Path 'C:\Program Files\VideoLAN\VLC\uninstall.exe') { Start-Process 'C:\Program Files\VideoLAN\VLC\uninstall.exe' -ArgumentList '/S' -Wait }
-          if (Test-Path 'C:\Program Files\7-Zip\Uninstall.exe') { Start-Process 'C:\Program Files\7-Zip\Uninstall.exe' -ArgumentList '/S' -Wait }
-          Start-Sleep -Seconds 5
-          Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | ForEach-Object {
-            $dn = (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).DisplayName
-            if ($dn -match 'VLC|7-Zip') { Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
-          }
-          foreach ($d in 'C:\Program Files\VideoLAN','C:\Program Files\7-Zip') { if (Test-Path $d) { Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue } }
-          "vlc folder exists: $(Test-Path 'C:\Program Files\VideoLAN\VLC')" | Out-File C:\rec\notes.txt -Append
-          exit 0
-      - name: Set 1920x1080
-        shell: pwsh
-        run: powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
-      - name: Install ffmpeg
-        shell: pwsh
-        run: choco install ffmpeg --no-progress -y
-      - name: Launch demo terminal and installer watcher
-        shell: pwsh
-        run: |
-          (New-Object -ComObject Shell.Application).MinimizeAll()
-          Start-Sleep -Seconds 1
-          Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\hide-installers.ps1','-Seconds','600'
-          Start-Process wt.exe -ArgumentList '-M','powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\w5exp3.ps1'
-          $deadline = (Get-Date).AddSeconds(180)
-          while (-not (Test-Path C:\rec\ui-ready.marker) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
-          if (Test-Path C:\rec\ui-ready.marker) { "ui ready" | Out-File C:\rec\notes.txt -Append } else { "UI NOT READY" | Out-File C:\rec\notes.txt -Append }
-      - name: Record in foreground
-        shell: pwsh
-        run: |
-          Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff' | Out-File C:\rec\recstart.txt -Encoding ascii
-          Start-Process powershell -WindowStyle Hidden -ArgumentList '-Command','Start-Sleep -Seconds 5; Set-Content -Path C:\rec\go.marker -Value go'
-          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 160 C:\rec\demo.mkv 2> C:\rec\ffmpeg.log
-          "ffmpeg exit: $LASTEXITCODE" | Out-File C:\rec\notes.txt -Append
-          powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
-          if (Test-Path C:\rec\demo.mkv) { ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w5exp3-full.mp4 | Out-Null }
-          exit 0
-      - name: Wait, cut per-beat clips
-        shell: pwsh
-        run: |
-          $deadline = (Get-Date).AddSeconds(180)
-          while ((Get-Date) -lt $deadline) { if (Test-Path C:\rec\done.marker) { break }; Start-Sleep -Seconds 5 }
-          powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w5exp3'
-          Get-ChildItem C:\rec\w5exp3-*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\clip-sizes.txt -Encoding ascii
-          exit 0
-      - uses: actions/upload-artifact@v4
-        if: ${{ always() }}
-        with:
-          name: w5exp3
-          path: |
-            C:\rec\w5exp3-*.mp4
-            C:\rec\*.png
-            C:\rec\notes.txt
-            C:\rec\progress.txt
-            C:\rec\beats.txt
-            C:\rec\cutlog.txt
-            C:\rec\clip-sizes.txt
-            C:\rec\ffmpeg.log
-          if-no-files-found: warn
-
-  w12qa:
+  w12qa2:
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -125,9 +39,9 @@ jobs:
         shell: pwsh
         run: |
           Start-Process powershell -WindowStyle Hidden -ArgumentList '-Command','Start-Sleep -Seconds 3; Set-Content -Path C:\rec\go.marker -Value go'
-          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 14 C:\rec\w12.mkv 2> C:\rec\ffmpeg.log
+          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -offset_x 0 -offset_y 0 -video_size 1920x1000 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 14 C:\rec\w12.mkv 2> C:\rec\ffmpeg.log
           "ffmpeg exit: $LASTEXITCODE" | Out-File C:\rec\notes.txt -Append
-          if (Test-Path C:\rec\w12.mkv) { ffmpeg -y -i C:\rec\w12.mkv -c copy C:\rec\w12-qa-start.mp4 | Out-Null }
+          if (Test-Path C:\rec\w12.mkv) { ffmpeg -y -i C:\rec\w12.mkv -c copy C:\rec\w12-qa-start.mp4 | Out-Null; ffmpeg -y -i C:\rec\w12.mkv -vf "crop=562:1000:679:0,scale=1080:1920:flags=lanczos" -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p C:\rec\w12-vertical.mp4 | Out-Null }
           exit 0
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
