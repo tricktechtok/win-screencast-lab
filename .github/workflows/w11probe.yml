@@ -1,0 +1,52 @@
+name: w11probe
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe the desktop
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\rec | Out-Null
+          Copy-Item scripts\*.ps1 C:\rec\
+          "start $(Get-Date -Format HH:mm:ss)" | Out-File C:\rec\notes.txt -Append
+          "os: $((Get-CimInstance Win32_OperatingSystem).Caption) build $([Environment]::OSVersion.Version)" | Out-File C:\rec\notes.txt -Append
+          powershell -ExecutionPolicy Bypass -File C:\rec\set-res.ps1
+          Get-ChildItem 'C:\Windows\Web\Wallpaper' -Recurse -Include *.jpg -ErrorAction SilentlyContinue | Select-Object -First 8 | ForEach-Object { "wp: $($_.FullName)" } | Out-File C:\rec\notes.txt -Append
+          Get-ChildItem (Join-Path $env:PUBLIC 'Desktop') -Force -ErrorAction SilentlyContinue | ForEach-Object { "pubdesk: $($_.Name)" } | Out-File C:\rec\notes.txt -Append
+          bcdedit /enum '{current}' 2>&1 | Select-String -Pattern 'testsigning|nointegritychecks' | Out-File C:\rec\notes.txt -Append
+          (Get-Process explorer -ErrorAction SilentlyContinue | Measure-Object).Count | ForEach-Object { "explorer procs: $_" } | Out-File C:\rec\notes.txt -Append
+          powershell -ExecutionPolicy Bypass -File C:\rec\shot.ps1 -out C:\rec\p0.png
+          Start-Sleep -Seconds 30
+          powershell -ExecutionPolicy Bypass -File C:\rec\shot.ps1 -out C:\rec\p30.png
+          Start-Sleep -Seconds 30
+          powershell -ExecutionPolicy Bypass -File C:\rec\shot.ps1 -out C:\rec\p60.png
+          Set-Content -Path C:\rec\cover.bat -Value @'
+@echo off
+title Command Prompt
+prompt C:\Users\Sam$G
+cls
+'@ -Encoding ascii
+          runas /trustlevel:0x20000 "cmd.exe /k C:\rec\cover.bat"
+          Start-Sleep -Seconds 6
+          Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "window: [$($_.ProcessName)] $($_.MainWindowTitle)" } | Out-File C:\rec\notes.txt -Append
+          powershell -ExecutionPolicy Bypass -File C:\rec\shot.ps1 -out C:\rec\p-cmd.png
+          Start-Sleep -Seconds 2
+          powershell -ExecutionPolicy Bypass -File C:\rec\shot.ps1 -out C:\rec\p-cmd2.png
+          "done $(Get-Date -Format HH:mm:ss)" | Out-File C:\rec\notes.txt -Append
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: w11probe
+          path: |
+            C:\rec\p*.png
+            C:\rec\notes.txt
+          if-no-files-found: warn
