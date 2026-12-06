@@ -35,47 +35,44 @@ function Window-List {
   } catch { Log 'window list failed' }
 }
 
+
 $os = Get-CimInstance Win32_OperatingSystem
 Log "OS: $($os.Caption) $($os.Version) build $($os.BuildNumber) $($os.OSArchitecture)"
-$sys = "$env:WINDIR\System32\psr.exe"
-Log "Test-Path $sys : $(Test-Path $sys)"
-if (Test-Path $sys) {
-  $vi = (Get-Item $sys).VersionInfo
-  Log "psr.exe version: $($vi.FileVersion) / product $($vi.ProductVersion) / size $((Get-Item $sys).Length)"
-}
-$cmd = Get-Command psr.exe -ErrorAction SilentlyContinue
-if ($cmd) { Log "Get-Command psr.exe: $($cmd.Source)" } else { Log 'Get-Command psr.exe: not on PATH' }
-Log 'any psr* under Windows dir:'
-(Get-ChildItem "$env:WINDIR" -Filter 'psr*' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 10 | ForEach-Object { $_.FullName }) | Out-File C:\rec\psr.txt -Append -Encoding utf8
-$bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-Log "primary screen (virtualized): $($bounds.Width)x$($bounds.Height)"
-Shot 'psr-0-desktop.png'
-
-# Start menu search for psr
-$ws = New-Object -ComObject WScript.Shell
-Log 'pressing Win key'
-[System.Windows.Forms.SendKeys]::SendWait('^{ESC}')
+(New-Object -ComObject Shell.Application).MinimizeAll()
 Start-Sleep -Seconds 2
-Shot 'psr-1-start.png'
-[System.Windows.Forms.SendKeys]::SendWait('psr')
-Start-Sleep -Seconds 4
-Shot 'psr-2-start-typed.png'
-Window-List
-[System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+foreach ($exe in @('C:\Windows\System32\psr.exe','C:\Windows\SysWOW64\psr.exe')) {
+  foreach ($mode in @('plain','record')) {
+    if (-not (Test-Path $exe)) { Log "missing $exe"; continue }
+    $tag = (Split-Path (Split-Path $exe) -Leaf) + '-' + $mode
+    Log "launch $exe $mode"
+    $args2 = @()
+    if ($mode -eq 'record') { $args2 = @('/start','/output','C:\rec\test.zip','/sc','1','/gui','1') }
+    try {
+      if ($args2.Count) { $p = Start-Process $exe -ArgumentList $args2 -PassThru -ErrorAction Stop }
+      else { $p = Start-Process $exe -PassThru -ErrorAction Stop }
+      Start-Sleep -Milliseconds 800
+      Shot "psr-$tag-early.png"
+      Start-Sleep -Seconds 3
+      $p.Refresh()
+      Log "pid $($p.Id) exited=$($p.HasExited)"
+      if ($p.HasExited) { Log "exit code=$($p.ExitCode)" }
+      Window-List
+      Shot "psr-$tag-late.png"
+      if (-not $p.HasExited) { Start-Process $exe -ArgumentList '/stop' -Wait; Start-Sleep -Seconds 2; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+    } catch { Log "launch error $($_.Exception.Message)" }
+  }
+}
+Get-ChildItem C:\rec\test* | ForEach-Object { Log "output $($_.Name) $($_.Length) bytes" }
+Get-WinEvent -FilterHashtable @{LogName='Application';StartTime=(Get-Date).AddMinutes(-10)} -ErrorAction SilentlyContinue | Where-Object { $_.Message -like '*psr.exe*' } | ForEach-Object { Log "event $($_.Id): $($_.Message)" }
+(New-Object -ComObject Shell.Application).MinimizeAll()
 Start-Sleep -Seconds 1
-
-# direct launch attempt
-Log 'trying to launch psr.exe directly'
-try {
-  $p = Start-Process psr.exe -PassThru -ErrorAction Stop
-  Log "started psr pid $($p.Id)"
-  Start-Sleep -Seconds 5
-  Shot 'psr-3-launched.png'
-  Window-List
-  $p2 = Get-Process psr -ErrorAction SilentlyContinue
-  if ($p2) { Log "psr process running: $($p2.MainWindowTitle)" } else { Log 'psr process not running after launch' }
-  Stop-Process -Name psr -Force -ErrorAction SilentlyContinue
-} catch { Log "psr launch failed: $($_.Exception.Message)" }
-Shot 'psr-4-final.png'
-Log 'psrprobe DONE'
-'done' | Out-File C:\rec\done.marker -Encoding ascii
+[System.Windows.Forms.SendKeys]::SendWait('^{ESC}')
+Start-Sleep -Seconds 1
+[System.Windows.Forms.SendKeys]::SendWait('psr')
+Start-Sleep -Seconds 3
+Shot 'psr-search-clean.png'
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+Start-Process winver.exe
+Start-Sleep -Seconds 3
+Shot 'psr-winver.png'
+Log 'probe complete'
