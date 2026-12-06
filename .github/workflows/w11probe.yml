@@ -28,12 +28,13 @@ jobs:
           powershell -ExecutionPolicy Bypass -File C:\rec\shot.ps1 -out C:\rec\p30.png
           Start-Sleep -Seconds 30
           powershell -ExecutionPolicy Bypass -File C:\rec\shot.ps1 -out C:\rec\p60.png
-          Set-Content -Path C:\rec\cover.bat -Value @'
-@echo off
-title Command Prompt
-prompt C:\Users\Sam$G
-cls
-'@ -Encoding ascii
+          $bat = @(
+            '@echo off',
+            'title Command Prompt',
+            'prompt C:\Users\Sam$G',
+            'cls'
+          )
+          Set-Content -Path C:\rec\cover.bat -Value $bat -Encoding ascii
           runas /trustlevel:0x20000 "cmd.exe /k C:\rec\cover.bat"
           Start-Sleep -Seconds 6
           Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "window: [$($_.ProcessName)] $($_.MainWindowTitle)" } | Out-File C:\rec\notes.txt -Append
