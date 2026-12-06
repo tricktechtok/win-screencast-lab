@@ -8,8 +8,8 @@ permissions:
   contents: read
 
 jobs:
-  psr-latest:
-    runs-on: windows-latest
+  psr-2022:
+    runs-on: windows-2022
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -27,15 +27,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
-          name: psr-latest
+          name: psr-2022
           path: |
             C:\rec\psr-*.png
             C:\rec\psr.txt
           if-no-files-found: warn
 
-  psr-arm:
-    runs-on: windows-11-arm
-    timeout-minutes: 20
+
+  psr-2019:
+    runs-on: windows-2019
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Prep and probe
@@ -43,13 +44,18 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force C:\rec | Out-Null
           Copy-Item scripts\*.ps1 C:\rec\
+          $errs = $null
+          [System.Management.Automation.Language.Parser]::ParseFile('C:\rec\psrprobe.ps1', [ref]$null, [ref]$errs) | Out-Null
+          if ($errs -and $errs.Count -gt 0) { $errs | ForEach-Object { "PARSE ERROR line $($_.Extent.StartLineNumber): $($_.Message)" }; throw 'parse errors' }
+          powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
           powershell -ExecutionPolicy Bypass -File scripts\psrprobe.ps1
           exit 0
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
-          name: psr-arm
+          name: psr-2019
           path: |
             C:\rec\psr-*.png
             C:\rec\psr.txt
           if-no-files-found: warn
+
