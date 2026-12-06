@@ -6,9 +6,9 @@ permissions:
   contents: read
 
 jobs:
-  w12qa2:
+  w5one:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Prep
@@ -17,38 +17,62 @@ jobs:
           New-Item -ItemType Directory -Force C:\rec | Out-Null
           Copy-Item scripts\*.ps1 C:\rec\
           $errs = $null
-          [System.Management.Automation.Language.Parser]::ParseFile('C:\rec\w12qa.ps1', [ref]$null, [ref]$errs) | Out-Null
+          [System.Management.Automation.Language.Parser]::ParseFile('C:\rec\w5one.ps1', [ref]$null, [ref]$errs) | Out-Null
           if ($errs -and $errs.Count -gt 0) { $errs | ForEach-Object { "PARSE ERROR line $($_.Extent.StartLineNumber): $($_.Message)" }; throw 'parse errors' }
           "parse ok" | Out-File C:\rec\notes.txt -Append
+      - name: Remove 7-Zip completely and accept agreements
+        shell: pwsh
+        run: |
+          winget install --id 7zip.7zip -e --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
+          winget uninstall --id 7zip.7zip -e --force --disable-interactivity --accept-source-agreements | Out-Null
+          if (Test-Path 'C:\Program Files\7-Zip\Uninstall.exe') { Start-Process 'C:\Program Files\7-Zip\Uninstall.exe' -ArgumentList '/S' -Wait }
+          Start-Sleep -Seconds 3
+          if (Test-Path 'C:\Program Files\7-Zip') { Remove-Item 'C:\Program Files\7-Zip' -Recurse -Force -ErrorAction SilentlyContinue }
+          "7zip folder exists: $(Test-Path 'C:\Program Files\7-Zip')" | Out-File C:\rec\notes.txt -Append
+          exit 0
       - name: Set 1920x1080
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
       - name: Install ffmpeg
         shell: pwsh
         run: choco install ffmpeg --no-progress -y
-      - name: Prepare desktop and open Quick Assist
+      - name: Launch the demo console and the installer watcher
         shell: pwsh
         run: |
           (New-Object -ComObject Shell.Application).MinimizeAll()
           Start-Sleep -Seconds 1
-          powershell -ExecutionPolicy Bypass -File scripts\w12qa.ps1
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\hide-installers.ps1','-Seconds','420'
+          Start-Process wt.exe -ArgumentList '-M','powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\w5one.ps1'
+          $deadline = (Get-Date).AddSeconds(150)
+          while (-not (Test-Path C:\rec\ui-ready.marker) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
           if (Test-Path C:\rec\ui-ready.marker) { "ui ready" | Out-File C:\rec\notes.txt -Append } else { "UI NOT READY" | Out-File C:\rec\notes.txt -Append }
       - name: Record in foreground
         shell: pwsh
         run: |
-          Start-Process powershell -WindowStyle Hidden -ArgumentList '-Command','Start-Sleep -Seconds 3; Set-Content -Path C:\rec\go.marker -Value go'
-          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -offset_x 0 -offset_y 0 -video_size 1920x1000 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 14 C:\rec\w12.mkv 2> C:\rec\ffmpeg.log
+          Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff' | Out-File C:\rec\recstart.txt -Encoding ascii
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-Command','Start-Sleep -Seconds 4; Set-Content -Path C:\rec\go.marker -Value go'
+          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 60 C:\rec\demo.mkv 2> C:\rec\ffmpeg.log
           "ffmpeg exit: $LASTEXITCODE" | Out-File C:\rec\notes.txt -Append
-          if (Test-Path C:\rec\w12.mkv) { ffmpeg -y -i C:\rec\w12.mkv -c copy C:\rec\w12-qa-start.mp4 | Out-Null; ffmpeg -y -i C:\rec\w12.mkv -vf "crop=562:1000:679:0,scale=1080:1920:flags=lanczos" -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p C:\rec\w12-vertical.mp4 | Out-Null }
+          if (Test-Path C:\rec\demo.mkv) { ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w5one-full.mp4 | Out-Null }
+          exit 0
+      - name: Wait, then cut the two beats
+        shell: pwsh
+        run: |
+          $deadline = (Get-Date).AddSeconds(120)
+          while ((Get-Date) -lt $deadline) { if (Test-Path C:\rec\done.marker) { break }; Start-Sleep -Seconds 3 }
+          powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w5one'
+          Get-ChildItem C:\rec\w5one-*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\clip-sizes.txt -Encoding ascii
           exit 0
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
-          name: w12qa
+          name: w5one
           path: |
-            C:\rec\w12-*.mp4
-            C:\rec\w12-*.png
-            C:\rec\progress.txt
+            C:\rec\w5one-*.mp4
+            C:\rec\w5one-*.png
             C:\rec\notes.txt
-            C:\rec\w12.txt
+            C:\rec\progress.txt
+            C:\rec\beats.txt
+            C:\rec\cutlog.txt
+            C:\rec\clip-sizes.txt
           if-no-files-found: warn
