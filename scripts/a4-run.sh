@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# a4: real Google app on a Play Store image: open app, tap mic, Search a song, feed hum, capture result.
+set -x
+mkdir -p out
+adb wait-for-device
+adb shell wm size 1080x1920 || true
+adb shell wm density 420 || true
+adb shell settings put global window_animation_scale 0
+adb shell pm grant com.google.android.googlequicksearchbox android.permission.RECORD_AUDIO 2>&1 | tee out/perm.txt
+adb shell pm list packages | grep -i -E 'googlequicksearchbox|vending' | tee out/gsa-installed.txt
+echo "--- host audio ---" | tee out/audio.txt
+pactl info 2>&1 | tee -a out/audio.txt
+pactl list short sources 2>&1 | tee -a out/audio.txt
+pactl list short sinks 2>&1 | tee -a out/audio.txt
+ls -l /tmp/hum44.wav 2>&1 | tee -a out/audio.txt
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "out/$1.xml" >/dev/null 2>&1; }
+tap_text() {
+  dump ui-last
+  python3 - "$1" <<'PY' > /tmp/xy.txt
+import sys,re,xml.etree.ElementTree as ET
+t=sys.argv[1].lower()
+try:
+    root=ET.parse('out/ui-last.xml')
+except Exception:
+    sys.exit(1)
+for n in root.iter('node'):
+    hay=(n.get('text','')+' '+n.get('content-desc','')).lower()
+    if t in hay:
+        m=re.findall(r'\d+',n.get('bounds',''))
+        if len(m)==4:
+            x1,y1,x2,y2=map(int,m); print((x1+x2)//2,(y1+y2)//2); break
+PY
+  if read -r x y < /tmp/xy.txt && [ -n "$x" ]; then echo "tap '$1' at $x,$y"; adb shell input tap "$x" "$y"; return 0; fi
+  echo "no element for '$1'"; return 1
+}
+adb shell screenrecord --size 1080x1920 --bit-rate 12000000 --time-limit 180 /sdcard/a4.mp4 &
+REC=$!
+sleep 2
+adb shell input keyevent KEYCODE_HOME; sleep 2
+adb shell monkey -p com.google.android.googlequicksearchbox -c android.intent.category.LAUNCHER 1 2>&1 | tail -2
+sleep 10
+adb exec-out screencap -p > out/01-google-app.png
+dump ui1
+for t in "No thanks" "Skip" "Not now" "Got it" "Continue" "Accept"; do tap_text "$t" && sleep 2; done
+adb exec-out screencap -p > out/01b-after-prompts.png
+dump ui2
+tap_text "Search by voice" || tap_text "Voice search" || tap_text "mic"
+sleep 4
+adb exec-out screencap -p > out/02-after-mic.png
+dump ui3
+tap_text "Search a song" || tap_text "song"
+sleep 3
+adb exec-out screencap -p > out/03-search-a-song.png
+dump ui4
+echo "--- playing hum into virtual mic ---" | tee -a out/audio.txt
+paplay --device=vmic /tmp/hum44.wav 2>&1 | tee -a out/audio.txt &
+sleep 12
+adb exec-out screencap -p > out/04-result.png
+dump ui5
+sleep 5
+adb exec-out screencap -p > out/05-result-late.png
+adb shell dumpsys audio 2>/dev/null | grep -i -E 'recording|input' | head -20 | tee -a out/audio.txt
+wait $REC || true
+adb pull /sdcard/a4.mp4 out/a4.mp4 || true
+ls -l out
