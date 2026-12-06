@@ -1,0 +1,39 @@
+name: w5-cover-v8
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  w5cover8:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prep
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\rec | Out-Null
+          Copy-Item scripts\*.ps1 C:\rec\
+          "parse check" | Out-File C:\rec\notes.txt -Append
+      - name: Set up the desktop and the cmd window
+        shell: pwsh
+        run: |
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\w5cover7.ps1'
+          $deadline = (Get-Date).AddSeconds(150)
+          while (-not (Test-Path C:\rec\ui-ready.marker) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+          if (Test-Path C:\rec\ui-ready.marker) { "ui ready" | Out-File C:\rec\notes.txt -Append } else { "UI NOT READY" | Out-File C:\rec\notes.txt -Append }
+          Start-Sleep -Seconds 25
+          Get-ChildItem C:\rec\*.png | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\pnglist.txt -Append
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: w5cover8
+          path: |
+            C:\rec\*.png
+            C:\rec\pnglist.txt
+            C:\rec\progress.txt
+            C:\rec\notes.txt
+          if-no-files-found: warn
