@@ -3,9 +3,23 @@
 set -x
 mkdir -p out
 adb wait-for-device
-adb shell wm size 1080x1920 || true
-adb shell wm density 420 || true
+echo "== waiting for full boot =="
+for i in $(seq 1 60); do b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r'); [ "$b" = "1" ] && { echo "boot_completed after $i"; break; }; sleep 5; done
+for i in $(seq 1 30); do a=$(adb shell getprop init.svc.bootanim 2>/dev/null | tr -d '\r'); [ "$a" = "stopped" ] && { echo "bootanim stopped after $i"; break; }; sleep 5; done
+echo "== settling =="
+sleep 30
+tap_text_placeholder() { :; }
+dismiss_anr() {
+  adb shell uiautomator dump /sdcard/anr.xml >/dev/null 2>&1
+  adb pull /sdcard/anr.xml /tmp/anr.xml >/dev/null 2>&1
+  if grep -q "isn.t responding" /tmp/anr.xml 2>/dev/null; then
+    echo "ANR dialog present, tapping Wait"
+    tap_text "Wait" || adb shell input keyevent KEYCODE_BACK
+    sleep 3
+  fi
+}
 adb shell settings put global window_animation_scale 0
+adb shell input keyevent KEYCODE_HOME; sleep 3
 adb shell pm grant com.google.android.googlequicksearchbox android.permission.RECORD_AUDIO 2>&1 | tee out/perm.txt
 adb shell pm list packages | grep -i -E 'googlequicksearchbox|vending' | tee out/gsa-installed.txt
 echo "--- host audio ---" | tee out/audio.txt
@@ -36,9 +50,10 @@ PY
 adb shell screenrecord --size 1080x1920 --bit-rate 12000000 --time-limit 180 /sdcard/a4.mp4 &
 REC=$!
 sleep 2
-adb shell input keyevent KEYCODE_HOME; sleep 2
+dismiss_anr
 adb shell monkey -p com.google.android.googlequicksearchbox -c android.intent.category.LAUNCHER 1 2>&1 | tail -2
-sleep 10
+sleep 15
+dismiss_anr
 adb exec-out screencap -p > out/01-google-app.png
 dump ui1
 for t in "No thanks" "Skip" "Not now" "Got it" "Continue" "Accept"; do tap_text "$t" && sleep 2; done
