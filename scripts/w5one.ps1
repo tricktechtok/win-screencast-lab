@@ -36,7 +36,7 @@ foreach ($c in 'winget install 7zip.7zip'.ToCharArray()) {
 }
 Write-Host ''
 Start-Sleep -Milliseconds 150
-winget install --id 7zip.7zip --exact --accept-package-agreements --accept-source-agreements --disable-interactivity
+winget install --id 7zip.7zip --exact --accept-package-agreements --accept-source-agreements --disable-interactivity 2>$null
 Log 'install finished'
 Write-Host ''
 Write-Host -NoNewline 'PS C:\Users\Sam> '
