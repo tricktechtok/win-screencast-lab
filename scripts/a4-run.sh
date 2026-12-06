@@ -27,6 +27,7 @@ adb shell monkey -p com.google.android.googlequicksearchbox -c android.intent.ca
 sleep 15
 adb exec-out screencap -p > out/01-google-app.png
 dump ui1
+tap_words() { for t in "$@"; do tap_text "$t" && sleep 2; done; }
 tap_words "NO THANKS" "No thanks" "Not now" "Not Now" "SKIP" "Skip" "Got it" "Continue"
 adb exec-out screencap -p > out/02-after-prompts.png
 dump ui2
