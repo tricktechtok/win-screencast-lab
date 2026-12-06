@@ -27,15 +27,15 @@ while (-not (Test-Path C:\rec\go.marker) -and (Get-Date) -lt $deadline) { Start-
 Log 'go received'
 Start-Sleep -Seconds 1
 cls
-Start-Sleep -Milliseconds 500
+Start-Sleep -Milliseconds 200
 Beat 'a-type'
 Write-Host -NoNewline 'PS C:\Users\Sam> '
 foreach ($c in 'winget install 7zip.7zip'.ToCharArray()) {
   Write-Host -NoNewline $c
-  Start-Sleep -Milliseconds (Get-Random -Minimum 65 -Maximum 125)
+  Start-Sleep -Milliseconds (Get-Random -Minimum 28 -Maximum 52)
 }
 Write-Host ''
-Start-Sleep -Milliseconds 500
+Start-Sleep -Milliseconds 150
 $out = winget install --id 7zip.7zip -e --accept-source-agreements --accept-package-agreements --disable-interactivity 2>&1 | Out-String
 foreach ($line in ($out -split "`r?`n")) { if ($line.Trim().Length -gt 0) { Write-Host $line } }
 Log 'install finished'

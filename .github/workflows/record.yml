@@ -51,7 +51,7 @@ jobs:
         run: |
           Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff' | Out-File C:\rec\recstart.txt -Encoding ascii
           Start-Process powershell -WindowStyle Hidden -ArgumentList '-Command','Start-Sleep -Seconds 4; Set-Content -Path C:\rec\go.marker -Value go'
-          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 60 C:\rec\demo.mkv 2> C:\rec\ffmpeg.log
+          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 45 C:\rec\demo.mkv 2> C:\rec\ffmpeg.log
           "ffmpeg exit: $LASTEXITCODE" | Out-File C:\rec\notes.txt -Append
           if (Test-Path C:\rec\demo.mkv) { ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w5one-full.mp4 | Out-Null }
           exit 0
