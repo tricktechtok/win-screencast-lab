@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# a5c: full guest flow in one run.
-# 01 Multiple users screen (toggle on, Add guest)
-# 02 the page after tapping Add guest (Switch to Guest / Remove guest = guest created)
-# 03 Multiple users again, back on the owner, with the Guest entry in the list
-# 04 the guest session's own launcher
+# a5d: install F-Droid in the owner account, then show the guest session without it.
+# 01 owner home, 02 owner app drawer (F-Droid there), 03 Multiple users, 04 after Add guest,
+# 05 guest home, 06 guest app drawer (no F-Droid), 07 guest Settings > Multiple users
 set -x
 mkdir -p out
 cp scripts/find_xy.py /tmp/find_xy.py 2>/dev/null || true
@@ -23,64 +21,81 @@ descs() { grep -o 'content-desc="[^"]*"' /tmp/cur.xml 2>/dev/null | grep -v 'con
 find_xy() { python3 /tmp/find_xy.py /tmp/cur.xml "$1" "$2"; }
 tap_text() { dump cur; xy=$(find_xy "$1" text) || return 1; log "tap_text '$1' -> $xy"; adb shell input tap $xy; sleep 2; }
 shot() { adb exec-out screencap -p > "out/$1"; log "shot $1"; }
+drawer() { adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell input swipe 540 2150 540 650 260; sleep 4; }
 
-log "== pm list users at start =="
-adb shell pm list users >> out/log.txt 2>&1
+# ---- install F-Droid in the owner account ----
+curl -sSL -o /tmp/fdroid.apk https://f-droid.org/F-Droid.apk
+ls -l /tmp/fdroid.apk >> out/log.txt 2>&1
+adb install -r /tmp/fdroid.apk >> out/log.txt 2>&1
+log "installed packages: $(adb shell pm list packages 2>/dev/null | grep -i fdroid | tr '\n' ' ')"
 
-# ---- 01 ----
-adb shell am start -a android.settings.USER_SETTINGS >> out/log.txt 2>&1
-sleep 6
-shot 01-multiple-users.png
-dump u01
-log "01 texts: $(texts)"
-
-if ! grep -qi 'Add guest' /tmp/cur.xml; then
-  log "Add guest missing, enabling Allow multiple users"
-  xy=$(python3 /tmp/find_xy.py /tmp/cur.xml "Allow multiple users" text)
-  adb shell input tap $xy
-  sleep 4
-  shot 01-multiple-users.png
-  dump u01
-  log "01 texts after enable: $(texts)"
-fi
-
-# ---- 02: Add guest ----
-tap_text "Add guest" || log "Add guest not tappable"
-sleep 1
-shot 02-add-guest.png
-dump u02
-log "02 texts: $(texts)"
-log "02 users: $(adb shell pm list users | tr '\n' ' ')"
-
-# ---- 04: switch into the guest session ----
-switched=0
-for cand in "Switch to Guest" "Switch to guest" "Guest"; do
-  if tap_text "$cand"; then log "tapped '$cand'"; switched=1; break; fi
-done
-sleep 8
-log "current user after switch: $(adb shell am get-current-user | tr -d '\r')"
-log "users now: $(adb shell pm list users | tr '\n' ' ')"
-shot 04-guest-home.png
-dump u04
-log "04 texts: $(texts)"
-log "04 descs: $(descs)"
+# ---- 01/02: owner launcher ----
 adb shell input keyevent KEYCODE_HOME
 sleep 5
-shot 04b-guest-home.png
-dump u04b
-log "04b texts: $(texts)"
+shot 01-owner-home.png
+dump u01
+log "01 texts: $(texts)"
+drawer
+shot 02-owner-drawer.png
+dump u02
+log "02 texts: $(texts)"
+log "02 descs: $(descs)"
+adb shell input swipe 540 1600 540 900 260
+sleep 3
+shot 02b-owner-drawer.png
+dump u02b
+log "02b texts: $(texts)"
+adb shell input keyevent KEYCODE_HOME
+sleep 3
 
-# ---- 03: back on the owner, Multiple users with the guest listed ----
-adb shell am switch-user 0 >> out/log.txt 2>&1 || adb shell am start-user 0 >> out/log.txt 2>&1
-sleep 12
-log "current user after going back: $(adb shell am get-current-user | tr -d '\r')"
+# ---- 03/04: Multiple users and Add guest ----
 adb shell am start -a android.settings.USER_SETTINGS >> out/log.txt 2>&1
-sleep 7
-shot 03-user-list.png
+sleep 6
+shot 03-multiple-users.png
 dump u03
 log "03 texts: $(texts)"
-log "03 descs: $(descs)"
+tap_text "Add guest" || log "Add guest not tappable"
+sleep 2
+shot 04-after-add.png
+dump u04
+log "04 texts: $(texts)"
+log "04 users: $(adb shell pm list users | tr '\n' ' ')"
 
+# ---- switch into the guest ----
+for cand in "Switch to Guest" "Switch to guest"; do
+  if tap_text "$cand"; then log "tapped '$cand'"; break; fi
+done
+sleep 10
+log "current user: $(adb shell am get-current-user | tr -d '\r')"
+adb shell input keyevent KEYCODE_HOME
+sleep 5
+shot 05-guest-home.png
+dump u05
+log "05 texts: $(texts)"
+drawer
+shot 06-guest-drawer.png
+dump u06
+log "06 texts: $(texts)"
+log "06 descs: $(descs)"
+adb shell input swipe 540 1600 540 900 260
+sleep 3
+shot 06b-guest-drawer.png
+dump u06b
+log "06b texts: $(texts)"
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+
+# ---- 07: settings inside the guest session ----
+adb shell am start -a android.settings.USER_SETTINGS >> out/log.txt 2>&1
+sleep 7
+shot 07-guest-settings.png
+dump u07
+log "07 texts: $(texts)"
+log "07 descs: $(descs)"
+
+adb shell am switch-user 0 >> out/log.txt 2>&1 || true
+sleep 8
+log "back on owner: $(adb shell am get-current-user | tr -d '\r')"
 log "== final pm list users =="
 adb shell pm list users >> out/log.txt 2>&1
 ls -l out
