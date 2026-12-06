@@ -63,17 +63,20 @@ tap_text "Search by voice" || tap_text "Voice search" || tap_text "mic"
 sleep 4
 adb exec-out screencap -p > out/02-after-mic.png
 dump ui3
-tap_text "Search a song" || tap_text "song"
-sleep 3
-adb exec-out screencap -p > out/03-search-a-song.png
-dump ui4
-echo "--- playing hum into virtual mic ---" | tee -a out/audio.txt
-paplay --device=vmic /tmp/hum44.wav 2>&1 | tee -a out/audio.txt &
-sleep 12
-adb exec-out screencap -p > out/04-result.png
-dump ui5
-sleep 5
-adb exec-out screencap -p > out/05-result-late.png
+# start the hum BEFORE tapping the song pill so audio is already flowing
+echo "--- playing hum into virtual mic (loop) ---" | tee -a out/audio.txt
+( for i in 1 2 3; do paplay --device=vmic /tmp/hum44.wav; done ) > /tmp/paplay.log 2>&1 &
+HUMPID=$!
+sleep 2
+tap_text "Search a song"
+for i in 1 2 3 4 5 6; do
+  sleep 2
+  adb exec-out screencap -p > out/0$((5+i))-song-$i.png
+  adb shell uiautomator dump /sdcard/s$i.xml >/dev/null 2>&1; adb pull /sdcard/s$i.xml out/song-$i.xml >/dev/null 2>&1
+  echo "--- step $i ---" | tee -a out/audio.txt
+  grep -o 'text="[^"]*"' out/song-$i.xml 2>/dev/null | grep -v 'text=""' | head -6 | tee -a out/audio.txt
+done
+wait $HUMPID 2>/dev/null || true
 adb shell dumpsys audio 2>/dev/null | grep -i -E 'recording|input' | head -20 | tee -a out/audio.txt
 wait $REC || true
 adb pull /sdcard/a4.mp4 out/a4.mp4 || true
