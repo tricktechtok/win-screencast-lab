@@ -36,7 +36,21 @@ foreach ($c in 'winget install 7zip.7zip'.ToCharArray()) {
 }
 Write-Host ''
 Start-Sleep -Milliseconds 150
-winget install --id 7zip.7zip --exact --accept-package-agreements --accept-source-agreements --disable-interactivity 2>$null
+$raw = winget install --id 7zip.7zip --exact --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Out-String
+$keep = New-Object System.Collections.ArrayList
+foreach ($l in ($raw -split "`r?`n")) {
+  foreach ($frag in ($l -split "`r")) {
+    $t = $frag.TrimEnd()
+    $tt = $t.Trim()
+    if ($tt.Length -eq 0) { continue }
+    if ($tt -match 'Downloading https') { continue }
+    if ($tt -match 'installer hash') { continue }
+    if ($tt -match 'MB / ') { continue }
+    if ($tt -match '^[\\|/\-]+$') { continue }
+    [void]$keep.Add($t)
+  }
+}
+foreach ($k in $keep) { Write-Host $k }
 Log 'install finished'
 Write-Host ''
 Write-Host -NoNewline 'PS C:\Users\Sam> '
