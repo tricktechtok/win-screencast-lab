@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  w5exp:
+  w5exp2:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -20,17 +20,33 @@ jobs:
           Copy-Item scripts\*.ps1 C:\rec\
           (Get-CimInstance Win32_OperatingSystem).Caption | Out-File C:\rec\notes.txt -Encoding ascii
           $errs = $null
-          [System.Management.Automation.Language.Parser]::ParseFile('C:\rec\w5exp.ps1', [ref]$null, [ref]$errs) | Out-Null
+          [System.Management.Automation.Language.Parser]::ParseFile('C:\rec\w5exp2.ps1', [ref]$null, [ref]$errs) | Out-Null
           if ($errs -and $errs.Count -gt 0) { $errs | ForEach-Object { "PARSE ERROR line $($_.Extent.StartLineNumber): $($_.Message)" }; throw 'parse errors' }
           "parse ok" | Out-File C:\rec\notes.txt -Append
-      - name: Accept winget agreements (install then remove, so the take starts clean)
+      - name: Show file extensions, accept winget agreements, remove the apps completely
         shell: pwsh
         run: |
+          Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name HideFileExt -Value 0
+          taskkill /f /im explorer.exe 2>$null | Out-Null
+          Start-Sleep -Seconds 2
+          Start-Process explorer.exe
+          Start-Sleep -Seconds 3
           winget install --id 7zip.7zip -e --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
           winget install --id VideoLAN.VLC -e --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
-          winget uninstall --id 7zip.7zip -e --disable-interactivity --accept-source-agreements | Out-Null
-          winget uninstall --id VideoLAN.VLC -e --disable-interactivity --accept-source-agreements | Out-Null
-          winget list --accept-source-agreements | Out-File C:\rec\notes.txt -Append
+          winget uninstall --id 7zip.7zip -e --force --disable-interactivity --accept-source-agreements | Out-Null
+          winget uninstall --id VideoLAN.VLC -e --force --disable-interactivity --accept-source-agreements | Out-Null
+          if (Test-Path 'C:\Program Files\VideoLAN\VLC\uninstall.exe') { Start-Process 'C:\Program Files\VideoLAN\VLC\uninstall.exe' -ArgumentList '/S' -Wait }
+          if (Test-Path 'C:\Program Files\7-Zip\Uninstall.exe') { Start-Process 'C:\Program Files\7-Zip\Uninstall.exe' -ArgumentList '/S' -Wait }
+          Start-Sleep -Seconds 5
+          Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | ForEach-Object {
+            $dn = (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).DisplayName
+            if ($dn -match 'VLC|7-Zip') { "removing leftover uninstall key: $dn" | Out-File C:\rec\notes.txt -Append; Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+          }
+          foreach ($d in 'C:\Program Files\VideoLAN','C:\Program Files\7-Zip') { if (Test-Path $d) { Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue } }
+          "--- after cleanup ---" | Out-File C:\rec\notes.txt -Append
+          (winget list --accept-source-agreements 2>&1 | Select-String -Pattern 'VLC|7-Zip' | Out-String) | Out-File C:\rec\notes.txt -Append
+          "vlc folder exists: $(Test-Path 'C:\Program Files\VideoLAN\VLC')" | Out-File C:\rec\notes.txt -Append
+          "7zip folder exists: $(Test-Path 'C:\Program Files\7-Zip')" | Out-File C:\rec\notes.txt -Append
           exit 0
       - name: Set 1920x1080
         shell: pwsh
@@ -38,13 +54,13 @@ jobs:
       - name: Install ffmpeg
         shell: pwsh
         run: choco install ffmpeg --no-progress -y
-      - name: Launch demo terminal hidden watcher
+      - name: Launch demo terminal and installer watcher
         shell: pwsh
         run: |
           (New-Object -ComObject Shell.Application).MinimizeAll()
           Start-Sleep -Seconds 1
           Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\hide-installers.ps1','-Seconds','600'
-          Start-Process wt.exe -ArgumentList '-M','powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\w5exp.ps1'
+          Start-Process wt.exe -ArgumentList '-M','powershell','-NoExit','-ExecutionPolicy','Bypass','-File','C:\rec\w5exp2.ps1'
           $deadline = (Get-Date).AddSeconds(180)
           while (-not (Test-Path C:\rec\ui-ready.marker) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
           if (Test-Path C:\rec\ui-ready.marker) { "ui ready" | Out-File C:\rec\notes.txt -Append } else { "UI NOT READY" | Out-File C:\rec\notes.txt -Append }
@@ -56,9 +72,7 @@ jobs:
           ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1080 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 150 C:\rec\demo.mkv 2> C:\rec\ffmpeg.log
           "ffmpeg exit: $LASTEXITCODE" | Out-File C:\rec\notes.txt -Append
           powershell -ExecutionPolicy Bypass -File scripts\shot.ps1 -Out C:\rec\final.png
-          if (Test-Path C:\rec\demo.mkv) {
-            ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w5exp-full.mp4 | Out-Null
-          }
+          if (Test-Path C:\rec\demo.mkv) { ffmpeg -y -i C:\rec\demo.mkv -c copy C:\rec\w5exp2-full.mp4 | Out-Null }
           exit 0
       - name: Wait for demo, cut per-beat clips
         shell: pwsh
@@ -69,15 +83,15 @@ jobs:
             Start-Sleep -Seconds 5
           }
           if (Test-Path C:\rec\done.marker) { "demo completed" | Out-File C:\rec\notes.txt -Append } else { "demo TIMED OUT" | Out-File C:\rec\notes.txt -Append }
-          powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w5exp'
-          Get-ChildItem C:\rec\w5exp-*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\clip-sizes.txt -Encoding ascii
+          powershell -ExecutionPolicy Bypass -File scripts\cut-beats.ps1 -Prefix 'w5exp2'
+          Get-ChildItem C:\rec\w5exp2-*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\clip-sizes.txt -Encoding ascii
           exit 0
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
-          name: w5exp
+          name: w5exp2
           path: |
-            C:\rec\w5exp-*.mp4
+            C:\rec\w5exp2-*.mp4
             C:\rec\*.png
             C:\rec\notes.txt
             C:\rec\progress.txt
@@ -85,51 +99,29 @@ jobs:
             C:\rec\cutlog.txt
             C:\rec\clip-sizes.txt
             C:\rec\ffmpeg.log
-            C:\demo\apps.json
           if-no-files-found: warn
 
-  qaprobe:
+  qa2:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Prep and probe Quick Assist
+      - name: Prep and probe Quick Assist sign-in path
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force C:\rec | Out-Null
           Copy-Item scripts\*.ps1 C:\rec\
           $errs = $null
-          [System.Management.Automation.Language.Parser]::ParseFile('C:\rec\qaprobe.ps1', [ref]$null, [ref]$errs) | Out-Null
+          [System.Management.Automation.Language.Parser]::ParseFile('C:\rec\qa2probe.ps1', [ref]$null, [ref]$errs) | Out-Null
           if ($errs -and $errs.Count -gt 0) { $errs | ForEach-Object { "PARSE ERROR line $($_.Extent.StartLineNumber): $($_.Message)" }; throw 'parse errors' }
           powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
-          powershell -ExecutionPolicy Bypass -File scripts\qaprobe.ps1
+          powershell -ExecutionPolicy Bypass -File scripts\qa2probe.ps1
           exit 0
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
-          name: qaprobe
+          name: qa2
           path: |
-            C:\rec\qa-*.png
-            C:\rec\qa.txt
-          if-no-files-found: warn
-
-  android:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTION+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          ls -l /dev/kvm
-      - name: Run android probe
-        run: bash scripts/android-probe.sh
-      - uses: actions/upload-artifact@v4
-        if: ${{ always() }}
-        with:
-          name: android
-          path: |
-            /tmp/android/**
+            C:\rec\qa2-*.png
+            C:\rec\qa2.txt
           if-no-files-found: warn
