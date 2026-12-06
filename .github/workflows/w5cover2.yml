@@ -1,0 +1,62 @@
+name: w5-cover-v2
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  w5cover2:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prep
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\rec | Out-Null
+          Copy-Item scripts\*.ps1 C:\rec\
+          $errs = $null
+          [System.Management.Automation.Language.Parser]::ParseFile('C:\rec\w5cover2.ps1', [ref]$null, [ref]$errs) | Out-Null
+          if ($errs -and $errs.Count -gt 0) { $errs | ForEach-Object { "PARSE ERROR line $($_.Extent.StartLineNumber): $($_.Message)" }; throw 'parse errors' }
+          "parse ok" | Out-File C:\rec\notes.txt -Append
+      - name: Install ffmpeg
+        shell: pwsh
+        run: choco install ffmpeg --no-progress -y
+      - name: Set up the desktop and the cmd window
+        shell: pwsh
+        run: |
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\rec\w5cover2.ps1'
+          $deadline = (Get-Date).AddSeconds(200)
+          while (-not (Test-Path C:\rec\ui-ready.marker) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+          if (Test-Path C:\rec\ui-ready.marker) { "ui ready" | Out-File C:\rec\notes.txt -Append } else { "UI NOT READY" | Out-File C:\rec\notes.txt -Append }
+      - name: Record the still desktop
+        shell: pwsh
+        run: |
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-Command','Start-Sleep -Seconds 1; Set-Content -Path C:\rec\go.marker -Value go'
+          ffmpeg -y -loglevel warning -f gdigrab -framerate 30 -video_size 1920x1200 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -t 10 C:\rec\cover2.mkv 2> C:\rec\ffmpeg.log
+          "ffmpeg exit: $LASTEXITCODE" | Out-File C:\rec\notes.txt -Append
+          exit 0
+      - name: Crop the clip and the stills to 1920x1080
+        shell: pwsh
+        run: |
+          $deadline = (Get-Date).AddSeconds(60)
+          while ((Get-Date) -lt $deadline) { if (Test-Path C:\rec\done.marker) { break }; Start-Sleep -Seconds 2 }
+          ffmpeg -y -loglevel warning -ss 2.5 -i C:\rec\cover2.mkv -t 4.5 -vf crop=1920:1080:0:0 -c:v libx264 -preset veryfast -pix_fmt yuv420p -an C:\rec\w5cover2.mp4 2> C:\rec\cutlog.txt
+          Get-ChildItem C:\rec\d*.png | ForEach-Object { $o = $_.FullName -replace '\.png$','-crop.png'; ffmpeg -y -loglevel error -i $_.FullName -vf crop=1920:1080:0:0 $o 2>&1 | Out-Null }
+          Get-ChildItem C:\rec\w5cover2.mp4, C:\rec\d*-crop.png -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\clip-sizes.txt -Encoding ascii
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: w5cover2
+          path: |
+            C:\rec\w5cover2.mp4
+            C:\rec\d*.png
+            C:\rec\notes.txt
+            C:\rec\progress.txt
+            C:\rec\windows.txt
+            C:\rec\desktop-items.txt
+            C:\rec\clip-sizes.txt
+            C:\rec\cutlog.txt
+          if-no-files-found: warn
