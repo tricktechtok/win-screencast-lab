@@ -14,7 +14,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: install ffmpeg
         shell: pwsh
-        run: choco install ffmpeg --no-progress -y
+        run: |
+          for ($i=1; $i -le 3; $i++) {
+            choco install ffmpeg --no-progress -y
+            $ff = Get-Command ffmpeg -ErrorAction SilentlyContinue
+            if ($ff) { "ffmpeg ok: $($ff.Source)"; break }
+            "attempt $i failed, retrying"; Start-Sleep -Seconds 10
+          }
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { throw 'ffmpeg missing' }
       - name: record w25
         shell: pwsh
         run: |
