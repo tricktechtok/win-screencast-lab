@@ -84,7 +84,7 @@ jobs:
           using System.Runtime.InteropServices;
           public class WR { [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, Rt, B; }
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r); }
-'@
+          '@
           Start-Process notepad -ArgumentList 'C:\Users\Public\Documents\My Work\Team notes.txt'; Start-Sleep -Seconds 3
           Start-Process mspaint -ArgumentList 'C:\Windows\Web\Wallpaper\Windows\img0.jpg'; Start-Sleep -Seconds 7
           T 0x0D
