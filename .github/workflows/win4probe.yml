@@ -57,7 +57,8 @@ jobs:
           Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name Wallpaper -Value 'C:\rec\wall.png'
           Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name WallpaperStyle -Value '10'
           Set-ItemProperty 'HKCU:\Control Panel\Desktop' DragFullWindows '1' -Type String
-          [KK]::SystemParametersInfo(38,1,$null,3) | Out-Null
+          $spi = [KK]::SystemParametersInfo(38,1,$null,3)
+          "spi_dragfull=$spi" | Out-File C:\rec\rects.txt -Append
           Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 3
           Start-Process explorer
@@ -255,6 +256,27 @@ jobs:
           StopRec
           LogR 'np1_after' (RectOf $np1)
           LogR 'np2_after' (RectOf $np2)
+          "=== takeC scripted resize ===" | Out-File C:\rec\rects.txt -Append
+          foreach ($pp in @($ex,$mp)) { $hh=$pp.MainWindowHandle; if ($hh -ne [IntPtr]::Zero) { [KK]::ShowWindow($hh,6) | Out-Null } }
+          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
+          Start-Sleep -Milliseconds 900
+          C @(0x5B) 0x25
+          Start-Sleep -Milliseconds 900
+          (New-Object -ComObject WScript.Shell).AppActivate($np2.Id) | Out-Null
+          Start-Sleep -Milliseconds 900
+          C @(0x5B) 0x27
+          Start-Sleep -Seconds 2
+          KillDlg
+          Rec 'shotC_scripted.mp4' 26
+          MoveTo 960 540 700
+          Start-Sleep -Milliseconds 600
+          $h1 = $np1.MainWindowHandle; $h2 = $np2.MainWindowHandle
+          for ($i=0; $i -le 40; $i++) { $x=[int](960 + 280*($i/40)); [KK]::SetWindowPos($h1,[IntPtr]::Zero,0,0,$x,1040,0x0040)|Out-Null; [KK]::SetWindowPos($h2,[IntPtr]::Zero,$x,0,(1920-$x),1040,0x0040)|Out-Null; Start-Sleep -Milliseconds 60 }
+          Start-Sleep -Milliseconds 500
+          for ($i=40; $i -ge 0; $i--) { $x=[int](960 + 280*($i/40)); [KK]::SetWindowPos($h1,[IntPtr]::Zero,0,0,$x,1040,0x0040)|Out-Null; [KK]::SetWindowPos($h2,[IntPtr]::Zero,$x,0,(1920-$x),1040,0x0040)|Out-Null; Start-Sleep -Milliseconds 60 }
+          Start-Sleep -Seconds 2
+          & C:\rec\shot.ps1 C:\rec\w_scripted.png
+          StopRec
           Get-ChildItem C:\rec\*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\rects.txt -Append
           exit 0
 
