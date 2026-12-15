@@ -12,16 +12,15 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: probe emoji panel
+      - name: record snap layouts
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
           New-Item -ItemType Directory -Force C:\rec | Out-Null
           Copy-Item scripts\*.ps1 C:\rec\ -ErrorAction SilentlyContinue
           powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
-          $os = Get-CimInstance Win32_OperatingSystem
-          "OS: $($os.Caption) build $($os.BuildNumber)" | Out-File C:\rec\notes.txt -Append
-          "ffmpeg filters: " + ((ffmpeg -hide_banner -filters 2>&1 | Select-String -Pattern 'ddagrab|gdigrab' | ForEach-Object { $_.ToString().Trim() }) -join ' || ') | Out-File C:\rec\notes.txt -Append
+          "OS: $((Get-CimInstance Win32_OperatingSystem).Caption)" | Out-File C:\rec\notes.txt -Append
+          taskkill /IM LiveCaptions.exe /F 2>&1 | Out-File C:\rec\notes.txt -Append
           Add-Type -TypeDefinition @'
           using System;
           using System.Runtime.InteropServices;
@@ -29,32 +28,46 @@ jobs:
             [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
           }
           '@
-          function T([byte]$vk) { [KK]::keybd_event($vk,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 100; [KK]::keybd_event($vk,0,2,[UIntPtr]::Zero); Start-Sleep -Milliseconds 150 }
-          function C([byte[]]$mods,[byte]$vk) { foreach($m in $mods){ [KK]::keybd_event($m,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }; T $vk; foreach($m in $mods){ [KK]::keybd_event($m,0,2,[UIntPtr]::Zero) }; Start-Sleep -Milliseconds 400 }
-          function Shot([string]$n) { & C:\rec\shot.ps1 "C:\rec\$n.png"; "$n png exists: $(Test-Path "C:\rec\$n.png")" | Out-File C:\rec\notes.txt -Append }
+          function T([byte]$vk) { [KK]::keybd_event($vk,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 120; [KK]::keybd_event($vk,0,2,[UIntPtr]::Zero); Start-Sleep -Milliseconds 200 }
+          function C([byte[]]$mods,[byte]$vk) { foreach($m in $mods){ [KK]::keybd_event($m,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 100 }; T $vk; foreach($m in $mods){ [KK]::keybd_event($m,0,2,[UIntPtr]::Zero) }; Start-Sleep -Milliseconds 500 }
           Start-Process notepad
-          Start-Sleep -Seconds 6
-          $np = Get-Process notepad -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($np) { (New-Object -ComObject WScript.Shell).AppActivate($np.Id) | Out-Null }
-          Start-Sleep -Seconds 2
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-framerate','15','-video_size','1920x1080','-i','desktop','-t','14','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','C:\rec\emoji.mp4' -NoNewWindow
-          Start-Sleep -Seconds 2
-          C @(0x5B) 0xBE
           Start-Sleep -Seconds 3
-          Shot 'emoji3'
-          Start-Sleep -Seconds 3
-          Shot 'emoji6'
+          Start-Process explorer -ArgumentList 'C:\Windows'
           Start-Sleep -Seconds 4
-          Shot 'emoji10'
-          "TextInputHost: " + ((Get-Process TextInputHost -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id):$($_.MainWindowTitle)" }) -join ', ') | Out-File C:\rec\notes.txt -Append
-          Start-Sleep -Seconds 4
-          T 0x1B
-          Start-Sleep -Seconds 3
-          Start-Process "$env:SystemRoot\System32\TabTip.exe"
+          Start-Process mspaint
           Start-Sleep -Seconds 6
-          Shot 'tabtip'
+          $np = Get-Process notepad | Select-Object -First 1
+          (New-Object -ComObject WScript.Shell).AppActivate($np.Id) | Out-Null
           Start-Sleep -Seconds 2
-          Get-ChildItem C:\rec\*.* | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\pnglist.txt -Append
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-framerate','30','-video_size','1920x1080','-i','desktop','-t','50','-c:v','libx264','-preset','veryfast','-crf','24','-pix_fmt','yuv420p','C:\rec\snapdemo.mp4' -NoNewWindow
+          Start-Sleep -Seconds 3
+          & C:\rec\shot.ps1 C:\rec\snap_a_start.png
+          C @(0x5B) 0x5A
+          Start-Sleep -Seconds 3
+          & C:\rec\shot.ps1 C:\rec\snap_b_flyout.png
+          T 0x27
+          Start-Sleep -Milliseconds 900
+          T 0x27
+          Start-Sleep -Milliseconds 900
+          T 0x0D
+          Start-Sleep -Seconds 3
+          & C:\rec\shot.ps1 C:\rec\snap_c_assist.png
+          T 0x09
+          Start-Sleep -Milliseconds 700
+          T 0x0D
+          Start-Sleep -Seconds 3
+          & C:\rec\shot.ps1 C:\rec\snap_d_two.png
+          $ex = Get-Process explorer -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | Select-Object -First 1
+          if ($ex) { (New-Object -ComObject WScript.Shell).AppActivate($ex.Id) | Out-Null }
+          Start-Sleep -Seconds 2
+          C @(0x5B) 0x25
+          Start-Sleep -Seconds 3
+          C @(0x5B) 0x26
+          Start-Sleep -Seconds 3
+          & C:\rec\shot.ps1 C:\rec\snap_e_arrow.png
+          Start-Sleep -Seconds 8
+          "WINDOWS: " + ((Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "$($_.ProcessName)=$($_.MainWindowTitle)" }) -join ' | ') | Out-File C:\rec\notes.txt -Append
+          Get-ChildItem C:\rec\*.png,C:\rec\*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\pnglist.txt -Append
       - name: commit captures
         if: ${{ always() }}
         shell: pwsh
