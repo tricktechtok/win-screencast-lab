@@ -9,86 +9,129 @@ permissions:
 jobs:
   probe:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: install ffmpeg
         shell: pwsh
         run: choco install ffmpeg --no-progress -y
-      - name: record snap four zones
+      - name: record snap and desktops
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
           New-Item -ItemType Directory -Force C:\rec | Out-Null
           Copy-Item scripts\*.ps1 C:\rec\ -ErrorAction SilentlyContinue
           powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
-          "OS: $((Get-CimInstance Win32_OperatingSystem).Caption)" | Out-File C:\rec\notes.txt -Append
-          taskkill /IM LiveCaptions.exe /F 2>&1 | Out-File C:\rec\notes.txt -Append
+          taskkill /IM LiveCaptions.exe /F 2>&1 | Out-Null
           Add-Type -TypeDefinition @'
           using System;
           using System.Runtime.InteropServices;
           public class KK {
             [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
-            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);
+            [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, string c, uint d);
           }
           '@
           function T([byte]$vk) { [KK]::keybd_event($vk,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 120; [KK]::keybd_event($vk,0,2,[UIntPtr]::Zero); Start-Sleep -Milliseconds 250 }
-          function C([byte[]]$mods,[byte]$vk) { foreach($m in $mods){ [KK]::keybd_event($m,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 100 }; T $vk; foreach($m in $mods){ [KK]::keybd_event($m,0,2,[UIntPtr]::Zero) }; Start-Sleep -Milliseconds 700 }
-          function Focus($name) { $p = Get-Process $name -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | Select-Object -First 1; if ($p) { (New-Object -ComObject WScript.Shell).AppActivate($p.Id) | Out-Null }; Start-Sleep -Seconds 2 }
+          function C([byte[]]$mods,[byte]$vk) { foreach($m in $mods){ [KK]::keybd_event($m,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 100 }; T $vk; foreach($m in $mods){ [KK]::keybd_event($m,0,2,[UIntPtr]::Zero) }; Start-Sleep -Milliseconds 600 }
+          function MoveTo([int]$x,[int]$y,[int]$ms) { $p=[System.Windows.Forms.Cursor]::Position; $n=20; for($i=1;$i -le $n;$i++){ $nx=[int]($p.X+($x-$p.X)*$i/$n); $ny=[int]($p.Y+($y-$p.Y)*$i/$n); [KK]::SetCursorPos($nx,$ny) | Out-Null; Start-Sleep -Milliseconds ([int]($ms/$n)) } }
+          function Click { [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 90; [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero) }
+          function Place($proc,[int]$x,[int]$y,[int]$w,[int]$h) { $p=Get-Process $proc -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1; if($p){ [KK]::SetWindowPos($p.MainWindowHandle,[IntPtr]::Zero,$x,$y,$w,$h,0x0040) | Out-Null }; Start-Sleep -Milliseconds 800 }
+          function Focus($proc) { $p=Get-Process $proc -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | Select-Object -First 1; if($p){ (New-Object -ComObject WScript.Shell).AppActivate($p.Id) | Out-Null }; Start-Sleep -Milliseconds 900 }
           function HideConsoles {
-            foreach ($n in @('WindowsTerminal','conhost','OpenConsole','pwsh','powershell','node','Runner.Listener','Runner.Worker')) {
-              Get-Process $n -ErrorAction SilentlyContinue | ForEach-Object {
-                $h = $_.MainWindowHandle
-                if ($h -ne [IntPtr]::Zero) { [KK]::ShowWindow($h, 0) | Out-Null; [KK]::SetWindowPos($h, [IntPtr]::Zero, -4000, -4000, 100, 100, 0x0010) | Out-Null }
-              }
+            foreach ($n in @('WindowsTerminal','conhost','OpenConsole','pwsh','powershell','node','Runner.Listener','Runner.Worker','cmd')) {
+              Get-Process $n -ErrorAction SilentlyContinue | ForEach-Object { $h=$_.MainWindowHandle; if($h -ne [IntPtr]::Zero){ [KK]::ShowWindow($h,0)|Out-Null; [KK]::SetWindowPos($h,[IntPtr]::Zero,-4000,-4000,100,100,0x0010)|Out-Null } }
             }
-            "consoles hidden" | Out-File C:\rec\notes.txt -Append
           }
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $bmp = New-Object System.Drawing.Bitmap 1920,1080
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $br = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.Point 0,0), (New-Object System.Drawing.Point 1920,1080), ([System.Drawing.Color]::FromArgb(18,28,48)), ([System.Drawing.Color]::FromArgb(40,72,110))
+          $g.FillRectangle($br,0,0,1920,1080); $g.Dispose(); $bmp.Save('C:\rec\wall.png'); $bmp.Dispose()
+          [KK]::SystemParametersInfo(20,0,'C:\rec\wall.png',3) | Out-Null
+          Start-Sleep -Seconds 2
           (New-Object -ComObject Shell.Application).MinimizeAll()
           Start-Sleep -Seconds 1
           HideConsoles
-          Start-Sleep -Seconds 2
-          Start-Process notepad
-          Start-Sleep -Seconds 2
-          Start-Process mspaint
-          Start-Sleep -Seconds 3
-          Start-Process explorer -ArgumentList 'C:\Windows'
-          Start-Sleep -Seconds 3
-          Start-Process control
-          Start-Sleep -Seconds 4
+          Start-Process notepad; Start-Sleep -Seconds 2
+          Start-Process mspaint; Start-Sleep -Seconds 3
+          Start-Process explorer -ArgumentList 'C:\Windows'; Start-Sleep -Seconds 3
+          Start-Process control; Start-Sleep -Seconds 4
+          HideConsoles
+          Place 'notepad' 160 120 1180 720
+          Place 'mspaint' 260 200 1100 640
+          Place 'explorer' 360 280 1100 620
+          Place 'control' 460 340 1000 600
           Focus 'notepad'
           HideConsoles
-          Start-Sleep -Seconds 1
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-framerate','30','-video_size','1920x1080','-i','desktop','-t','46','-c:v','libx264','-preset','veryfast','-crf','24','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\snapdemo.mp4' -PassThru -NoNewWindow | Out-Null
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','42','-c:v','libx264','-preset','veryfast','-crf','22','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w25_snap.mp4' -PassThru -NoNewWindow | Out-Null
+          Start-Sleep -Seconds 2
+          MoveTo 1311 136 1400
           Start-Sleep -Seconds 3
-          C @(0x5B) 0x5A
-          Start-Sleep -Seconds 3
+          MoveTo 1270 210 900
+          Start-Sleep -Seconds 2
           T 0x27
           Start-Sleep -Milliseconds 1200
           T 0x28
           Start-Sleep -Milliseconds 1200
           T 0x0D
           Start-Sleep -Seconds 3
-          Focus 'notepad'
-          C @(0x5B) 0x25
-          C @(0x5B) 0x26
-          Start-Sleep -Seconds 2
-          Focus 'mspaint'
-          C @(0x5B) 0x27
-          C @(0x5B) 0x26
-          Start-Sleep -Seconds 2
+          MoveTo 900 700 1200
+          Start-Sleep -Seconds 1
+          Click
+          Start-Sleep -Seconds 3
           Focus 'explorer'
+          MoveTo 700 300 1000
+          Start-Sleep -Milliseconds 600
+          Click
+          Start-Sleep -Seconds 1
           C @(0x5B) 0x25
           C @(0x5B) 0x28
           Start-Sleep -Seconds 2
           Focus 'control'
+          MoveTo 800 400 1000
+          Start-Sleep -Milliseconds 600
+          Click
+          Start-Sleep -Seconds 1
           C @(0x5B) 0x27
           C @(0x5B) 0x28
-          Start-Sleep -Seconds 7
-          & C:\rec\shot.ps1 C:\rec\snap_final.png
+          Start-Sleep -Seconds 3
+          MoveTo 960 1050 900
+          Start-Sleep -Seconds 4
+          Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue
+          & C:\rec\shot.ps1 C:\rec\w25_final.png
+          HideConsoles
+          Focus 'notepad'
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','40','-c:v','libx264','-preset','veryfast','-crf','22','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w20_desktops.mp4' -PassThru -NoNewWindow | Out-Null
+          Start-Sleep -Seconds 2
+          MoveTo 100 1050 900
+          Start-Sleep -Seconds 1
+          C @(0x5B,0xA2) 0x44
+          Start-Sleep -Seconds 3
+          MoveTo 300 300 800
+          Start-Sleep -Seconds 1
+          C @(0x5B,0xA2) 0x27
+          Start-Sleep -Seconds 2
+          C @(0x5B,0xA2) 0x25
+          Start-Sleep -Seconds 2
+          C @(0x5B) 0x09
+          Start-Sleep -Seconds 3
+          MoveTo 480 520 1200
+          Start-Sleep -Seconds 2
+          [KK]::mouse_event(0x0008,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 90; [KK]::mouse_event(0x0010,0,0,0,[UIntPtr]::Zero)
+          Start-Sleep -Seconds 2
+          T 0x1B
+          Start-Sleep -Seconds 1
+          C @(0x5B,0xA2) 0x73
+          Start-Sleep -Seconds 3
+          MoveTo 960 1050 900
+          Start-Sleep -Seconds 3
+          Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue
+          & C:\rec\shot.ps1 C:\rec\w20_final.png
           "WINDOWS: " + ((Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "$($_.ProcessName)=$($_.MainWindowTitle)" }) -join ' | ') | Out-File C:\rec\notes.txt -Append
-          Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 120 -ErrorAction SilentlyContinue
           Get-ChildItem C:\rec\*.png,C:\rec\*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\pnglist.txt -Append
           exit 0
       - name: commit captures
