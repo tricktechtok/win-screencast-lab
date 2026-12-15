@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: probe four features
+      - name: probe emoji panel
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
@@ -21,8 +21,7 @@ jobs:
           powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
           $os = Get-CimInstance Win32_OperatingSystem
           "OS: $($os.Caption) build $($os.BuildNumber)" | Out-File C:\rec\notes.txt -Append
-          $aud = (Get-CimInstance Win32_SoundDevice | Select-Object -ExpandProperty Name) -join '; '
-          "AUDIO: $aud" | Out-File C:\rec\notes.txt -Append
+          "ffmpeg filters: " + ((ffmpeg -hide_banner -filters 2>&1 | Select-String -Pattern 'ddagrab|gdigrab' | ForEach-Object { $_.ToString().Trim() }) -join ' || ') | Out-File C:\rec\notes.txt -Append
           Add-Type -TypeDefinition @'
           using System;
           using System.Runtime.InteropServices;
@@ -33,45 +32,29 @@ jobs:
           function T([byte]$vk) { [KK]::keybd_event($vk,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 100; [KK]::keybd_event($vk,0,2,[UIntPtr]::Zero); Start-Sleep -Milliseconds 150 }
           function C([byte[]]$mods,[byte]$vk) { foreach($m in $mods){ [KK]::keybd_event($m,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }; T $vk; foreach($m in $mods){ [KK]::keybd_event($m,0,2,[UIntPtr]::Zero) }; Start-Sleep -Milliseconds 400 }
           function Shot([string]$n) { & C:\rec\shot.ps1 "C:\rec\$n.png"; "$n png exists: $(Test-Path "C:\rec\$n.png")" | Out-File C:\rec\notes.txt -Append }
-          function Log([string]$tag) {
-            $w = Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "$($_.ProcessName)=$($_.MainWindowTitle)" }
-            "$tag WINDOWS: $($w -join ' | ')" | Out-File C:\rec\notes.txt -Append
-            $p = Get-Process -Name TextInputHost,LiveCaptions,ShellExperienceHost,StartMenuExperienceHost,explorer -ErrorAction SilentlyContinue | ForEach-Object { "$($_.ProcessName)" }
-            "$tag PROCS: $($p -join ',')" | Out-File C:\rec\notes.txt -Append
-          }
           Start-Process notepad
           Start-Sleep -Seconds 6
-          Log 'start'
-          C @(0x5B) 0xBE
-          Start-Sleep -Seconds 5
-          Shot 'emoji'
-          Log 'emoji'
-          T 0x1B
-          Start-Sleep -Seconds 2
-          C @(0x5B,0xA2) 0x4C
-          Start-Sleep -Seconds 25
-          Shot 'livecaptions'
-          Log 'livecaptions'
-          C @(0x5B,0xA2) 0x4C
-          Start-Sleep -Seconds 3
-          C @(0x5B,0xA2) 0x44
-          Start-Sleep -Seconds 4
-          C @(0x5B) 0x09
-          Start-Sleep -Seconds 4
-          Shot 'vdesk'
-          Log 'vdesk'
-          T 0x1B
-          Start-Sleep -Seconds 2
-          C @(0x5B,0xA2) 0x73
-          Start-Sleep -Seconds 3
           $np = Get-Process notepad -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($np) { (New-Object -ComObject WScript.Shell).AppActivate($np.Id) | Out-Null }
           Start-Sleep -Seconds 2
-          C @(0x5B) 0x5A
-          Start-Sleep -Seconds 5
-          Shot 'snap'
-          Log 'snap'
-          Get-ChildItem C:\rec\*.png | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\pnglist.txt -Append
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-framerate','15','-video_size','1920x1080','-i','desktop','-t','14','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','C:\rec\emoji.mp4' -NoNewWindow
+          Start-Sleep -Seconds 2
+          C @(0x5B) 0xBE
+          Start-Sleep -Seconds 3
+          Shot 'emoji3'
+          Start-Sleep -Seconds 3
+          Shot 'emoji6'
+          Start-Sleep -Seconds 4
+          Shot 'emoji10'
+          "TextInputHost: " + ((Get-Process TextInputHost -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id):$($_.MainWindowTitle)" }) -join ', ') | Out-File C:\rec\notes.txt -Append
+          Start-Sleep -Seconds 4
+          T 0x1B
+          Start-Sleep -Seconds 3
+          Start-Process "$env:SystemRoot\System32\TabTip.exe"
+          Start-Sleep -Seconds 6
+          Shot 'tabtip'
+          Start-Sleep -Seconds 2
+          Get-ChildItem C:\rec\*.* | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\pnglist.txt -Append
       - name: commit captures
         if: ${{ always() }}
         shell: pwsh
@@ -79,8 +62,9 @@ jobs:
           New-Item -ItemType Directory -Force captures | Out-Null
           New-Item -ItemType Directory -Force captures\${{ github.run_id }} | Out-Null
           Copy-Item C:\rec\*.png "captures\${{ github.run_id }}\" -ErrorAction SilentlyContinue
+          Copy-Item C:\rec\*.mp4 "captures\${{ github.run_id }}\" -ErrorAction SilentlyContinue
           Copy-Item C:\rec\notes.txt "captures\${{ github.run_id }}\" -ErrorAction SilentlyContinue
-          Get-ChildItem "captures\${{ github.run_id }}" | ForEach-Object { $_.Name }
+          Copy-Item C:\rec\pnglist.txt "captures\${{ github.run_id }}\" -ErrorAction SilentlyContinue
           git config user.name tricktechtok
           git config user.email tricktechtok@users.noreply.github.com
           git add captures
