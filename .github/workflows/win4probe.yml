@@ -12,6 +12,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: install ffmpeg
+        shell: pwsh
+        run: choco install ffmpeg --no-progress -y
       - name: record snap layouts
         shell: pwsh
         run: |
