@@ -1,0 +1,6 @@
+snap_a_start.png 488923
+snap_b_flyout.png 499341
+snap_c_assist.png 115474
+snap_d_two.png 115552
+snap_e_arrow.png 196243
+snapdemo.mp4 572226
