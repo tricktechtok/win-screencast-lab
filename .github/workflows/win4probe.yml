@@ -42,7 +42,7 @@ jobs:
           $np = Get-Process notepad | Select-Object -First 1
           (New-Object -ComObject WScript.Shell).AppActivate($np.Id) | Out-Null
           Start-Sleep -Seconds 2
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-framerate','30','-video_size','1920x1080','-i','desktop','-t','50','-c:v','libx264','-preset','veryfast','-crf','24','-pix_fmt','yuv420p','C:\rec\snapdemo.mp4' -NoNewWindow
+          $ff = Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-framerate','30','-video_size','1920x1080','-i','desktop','-t','45','-c:v','libx264','-preset','veryfast','-crf','24','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\snapdemo.mp4' -PassThru -NoNewWindow
           Start-Sleep -Seconds 3
           & C:\rec\shot.ps1 C:\rec\snap_a_start.png
           C @(0x5B) 0x5A
@@ -70,7 +70,10 @@ jobs:
           & C:\rec\shot.ps1 C:\rec\snap_e_arrow.png
           Start-Sleep -Seconds 8
           "WINDOWS: " + ((Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "$($_.ProcessName)=$($_.MainWindowTitle)" }) -join ' | ') | Out-File C:\rec\notes.txt -Append
+          $ff | Wait-Process -Timeout 120 -ErrorAction SilentlyContinue
+          "ffmpeg exited: $($ff.HasExited)" | Out-File C:\rec\notes.txt -Append
           Get-ChildItem C:\rec\*.png,C:\rec\*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\pnglist.txt -Append
+          exit 0
       - name: commit captures
         if: ${{ always() }}
         shell: pwsh
