@@ -22,7 +22,7 @@ jobs:
           New-Item -ItemType Directory -Force C:\rec | Out-Null
           Copy-Item scripts\*.ps1 C:\rec\ -ErrorAction SilentlyContinue
           powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
-          bcdedit /enum {current} 2>&1 | Out-File C:\rec\bcdedit.txt -Encoding utf8
+          cmd /c "bcdedit /enum {current}" 2>&1 | Out-File C:\rec\bcdedit.txt -Encoding utf8
           taskkill /IM LiveCaptions.exe /F 2>&1 | Out-Null
           Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name HideIcons -Value 1 -Type DWord
           $work = 'C:\Users\Public\Documents\My Work'
@@ -73,7 +73,7 @@ jobs:
           Start-Process notepad -ArgumentList 'C:\Users\Public\Documents\My Work\Team notes.txt'; Start-Sleep -Seconds 3
           Start-Process mspaint -ArgumentList 'C:\Windows\Web\Wallpaper\Windows\img0.jpg'; Start-Sleep -Seconds 4
           Start-Process explorer -ArgumentList 'C:\Users\Public\Documents\My Work'; Start-Sleep -Seconds 4
-          Start-Process control; Start-Sleep -Seconds 4
+          Start-Process charmap; Start-Sleep -Seconds 4
           HideConsoles
           $patch = New-Object System.Windows.Forms.Form
           $patch.FormBorderStyle = 'None'; $patch.StartPosition = 'Manual'
@@ -83,6 +83,14 @@ jobs:
           $patch.TopMost = $true; $patch.ShowInTaskbar = $false
           $patch.Show()
           Start-Sleep -Seconds 1
+          Rect 'notepad' 0 0 960 540
+          Rect 'mspaint' 960 0 960 540
+          Rect 'explorer' 0 540 960 540
+          Rect 'charmap' 960 540 960 540
+          Start-Sleep -Seconds 1
+          & C:
+ec\shot.ps1 C:
+ec\pre_quad.png
           Rect 'notepad' 300 200 1300 620
           Focus 'notepad'
           Start-Sleep -Seconds 1
@@ -99,12 +107,14 @@ jobs:
           T 0x0D
           Start-Sleep -Seconds 3
           Rect 'notepad' 0 0 960 540
-          Start-Sleep -Seconds 1
           Rect 'mspaint' 960 0 960 540
-          Start-Sleep -Seconds 1
           Rect 'explorer' 0 540 960 540
+          Rect 'charmap' 960 540 960 540
           Start-Sleep -Seconds 1
-          Rect 'control' 960 540 960 540
+          Rect 'notepad' 0 0 960 540
+          Rect 'mspaint' 960 0 960 540
+          Rect 'explorer' 0 540 960 540
+          Rect 'charmap' 960 540 960 540
           Start-Sleep -Seconds 1
           [KK]::SetWindowPos($patch.Handle, [IntPtr](-1), 1420, 1000, 500, 80, 0x0010) | Out-Null
           MoveTo 480 280 1300
