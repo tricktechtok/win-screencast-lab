@@ -43,9 +43,7 @@ jobs:
                 if ($h -ne [IntPtr]::Zero) { [KK]::ShowWindow($h, 0) | Out-Null; [KK]::SetWindowPos($h, [IntPtr]::Zero, -4000, -4000, 100, 100, 0x0010) | Out-Null }
               }
             }
-            "hidden consoles at $(Get-Date -Format HH:mm:ss)" | Out-File C:
-ec
-otes.txt -Append
+            "consoles hidden" | Out-File C:\rec\notes.txt -Append
           }
           (New-Object -ComObject Shell.Application).MinimizeAll()
           Start-Sleep -Seconds 1
