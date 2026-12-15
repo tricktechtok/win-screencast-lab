@@ -44,6 +44,8 @@ jobs:
           $g.FillRectangle($br,0,0,1920,1080); $g.Dispose(); $bmp.Save('C:\rec\wall.png'); $bmp.Dispose()
           Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name Wallpaper -Value 'C:\rec\wall.png'
           Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name WallpaperStyle -Value '10'
+          Set-ItemProperty 'HKCU:\Control Panel\Desktop' DragFullWindows '1' -Type String
+          [KK]::SystemParametersInfo(38,1,$null,3) | Out-Null
           Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 3
           Start-Process explorer
@@ -118,75 +120,152 @@ jobs:
             [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
             Start-Sleep -Seconds 2
           }
-          & C:\rec\shot.ps1 C:\rec\q_open.png
+          function SnapZone($proc,[int]$x,[int]$y,[int]$w,[int]$h) {
+            $hh = $proc.MainWindowHandle
+            if ($hh -ne [IntPtr]::Zero) { [KK]::SetWindowPos($hh,[IntPtr]::Zero,$x,$y,$w,$h,0x0040) | Out-Null }
+            Start-Sleep -Milliseconds 600
+          }
+          function RectOf($proc) { $h=$proc.MainWindowHandle; $r=New-Object WR+R; [WR]::GetWindowRect($h,[ref]$r) | Out-Null; return $r }
+          function LogR($tag,$r) { "$tag L=$($r.L) T=$($r.T) R=$($r.Rt) B=$($r.B)" | Out-File C:\rec\rects.txt -Append }
+          function Rec($name,[int]$secs) {
+            Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t',"$secs",'-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',"C:\rec\$name" -PassThru -NoNewWindow | Out-Null
+            Start-Sleep -Seconds 3
+          }
+          function StopRec { Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }
+
+          "=== park explorer bottom-right ===" | Out-File C:\rec\rects.txt
           DragSnap $ex 1860 1020
-          DragSnap $mp 60 1020
-          Start-Sleep -Seconds 2
-          & C:\rec\shot.ps1 C:\rec\q_base.png
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','50','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot4_edges.mp4' -PassThru -NoNewWindow | Out-Null
-          Start-Sleep -Seconds 3
+          $r = RectOf $ex
+          LogR 'ex_drag' $r
+          if ($r.L -gt 1000 -or $r.T -gt 560 -or $r.Rt -lt 1890 -or $r.B -lt 1020) { SnapZone $ex 960 540 960 500; LogR 'ex_forced' (RectOf $ex) }
+          & C:\rec\shot.ps1 C:\rec\r_base.png
+
+          "=== shot1 four zones ===" | Out-File C:\rec\rects.txt -Append
+          Rec 'shot1_four.mp4' 36
+          DragSnap $np1 60 60
+          $r = RectOf $np1; LogR 'np1_tl' $r
+          if ($r.L -gt 140 -or $r.T -gt 140 -or $r.Rt -gt 1010 -or $r.B -gt 620) { SnapZone $np1 0 0 960 540; LogR 'np1_tl_forced' (RectOf $np1) }
+          Start-Sleep -Seconds 1
+          DragSnap $mp 1860 60
+          $r = RectOf $mp; LogR 'mp_tr' $r
+          if ($r.L -lt 900 -or $r.T -gt 140 -or $r.Rt -lt 1880) { SnapZone $mp 960 0 960 540; LogR 'mp_tr_forced' (RectOf $mp) }
+          Start-Sleep -Seconds 1
+          DragSnap $np2 60 1020
+          $r = RectOf $np2; LogR 'np2_bl' $r
+          if ($r.L -gt 140 -or $r.T -lt 500 -or $r.B -lt 1020) { SnapZone $np2 0 540 960 500; LogR 'np2_bl_forced' (RectOf $np2) }
+          Start-Sleep -Seconds 1
+          & C:\rec\shot.ps1 C:\rec\r_grid.png
+          Start-Sleep -Seconds 8
+          StopRec
+          & C:\rec\shot.ps1 C:\rec\r_grid_end.png
+
+          "=== shot3 divider ===" | Out-File C:\rec\rects.txt -Append
           (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
           Start-Sleep -Milliseconds 900
           C @(0x5B) 0x25
-          Start-Sleep -Milliseconds 700
-          C @(0x5B) 0x26
-          Start-Sleep -Seconds 2
-          & C:\rec\shot.ps1 C:\rec\q_left.png
-          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
+          Start-Sleep -Milliseconds 900
+          (New-Object -ComObject WScript.Shell).AppActivate($np2.Id) | Out-Null
           Start-Sleep -Milliseconds 900
           C @(0x5B) 0x27
-          Start-Sleep -Milliseconds 700
-          C @(0x5B) 0x26
           Start-Sleep -Seconds 2
-          & C:\rec\shot.ps1 C:\rec\q_right.png
-          $h = $np1.MainWindowHandle
-          $r = New-Object WR+R
-          [WR]::GetWindowRect($h, [ref]$r) | Out-Null
-          $px = [int](($r.L + $r.Rt) / 2)
-          $py = [int]($r.T + 14)
-          MoveTo $px $py 900
+          LogR 'np1_left' (RectOf $np1)
+          LogR 'np2_right' (RectOf $np2)
+          & C:\rec\shot.ps1 C:\rec\r_halves.png
+          Rec 'shot3_divider.mp4' 32
+          MoveTo 959 540 900
+          Start-Sleep -Milliseconds 900
+          [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
           Start-Sleep -Milliseconds 700
+          MoveTo 962 540 500
+          Start-Sleep -Milliseconds 500
+          MoveTo 1150 540 2600
+          Start-Sleep -Milliseconds 900
+          [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
+          Start-Sleep -Seconds 2
+          & C:\rec\shot.ps1 C:\rec\r_div_right.png
+          LogR 'np1_after_right' (RectOf $np1)
+          LogR 'np2_after_right' (RectOf $np2)
+          MoveTo 1150 540 900
+          Start-Sleep -Milliseconds 800
+          [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
+          Start-Sleep -Milliseconds 700
+          MoveTo 1147 540 500
+          Start-Sleep -Milliseconds 500
+          MoveTo 760 540 2600
+          Start-Sleep -Milliseconds 900
+          [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
+          Start-Sleep -Seconds 2
+          & C:\rec\shot.ps1 C:\rec\r_div_left.png
+          LogR 'np1_after_left' (RectOf $np1)
+          LogR 'np2_after_left' (RectOf $np2)
+          Start-Sleep -Seconds 2
+          StopRec
+
+          "=== clean stage for 4 and 5 ===" | Out-File C:\rec\rects.txt -Append
+          $hp = $mp.MainWindowHandle
+          if ($hp -ne [IntPtr]::Zero) { [KK]::ShowWindow($hp,6) | Out-Null }
+          $h2 = $np2.MainWindowHandle
+          if ($h2 -ne [IntPtr]::Zero) { [KK]::ShowWindow($h2,6) | Out-Null }
+          Start-Sleep -Seconds 2
+          LogR 'ex_final' (RectOf $ex)
+
+          "=== shot4 edges ===" | Out-File C:\rec\rects.txt -Append
+          Rec 'shot4_edges.mp4' 36
+          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
+          Start-Sleep -Milliseconds 900
+          C @(0x5B) 0x25
+          Start-Sleep -Milliseconds 900
+          C @(0x5B) 0x27
+          Start-Sleep -Seconds 2
+          LogR 'np1_right4' (RectOf $np1)
+          & C:\rec\shot.ps1 C:\rec\r_right.png
+          $r = RectOf $np1
+          $px = [int](($r.L + $r.Rt) / 2); $py = [int]($r.T + 14)
+          MoveTo $px $py 900
+          Start-Sleep -Milliseconds 800
           [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
           Start-Sleep -Milliseconds 700
           MoveTo ($px - 20) ($py + 20) 500
           Start-Sleep -Milliseconds 400
-          MoveTo 700 8 1800
-          Start-Sleep -Milliseconds 1600
-          & C:\rec\shot.ps1 C:\rec\q_preview.png
-          Start-Sleep -Milliseconds 300
+          MoveTo 700 6 2200
+          Start-Sleep -Milliseconds 1500
+          & C:\rec\shot.ps1 C:\rec\r_preview.png
+          Start-Sleep -Milliseconds 400
           [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
-          Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\q_after.png
-          Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 80 -ErrorAction SilentlyContinue
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','35','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot5_picker.mp4' -PassThru -NoNewWindow | Out-Null
-          Start-Sleep -Seconds 3
+          Start-Sleep -Seconds 4
+          & C:\rec\shot.ps1 C:\rec\r_after.png
+          LogR 'np1_after4' (RectOf $np1)
+          StopRec
+
+          "=== shot5 picker ===" | Out-File C:\rec\rects.txt -Append
+          Rec 'shot5_picker.mp4' 34
           (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
           Start-Sleep -Milliseconds 900
-          C @(0x5B) 0x25
-          Start-Sleep -Seconds 2
-          T 0x1B
-          Start-Sleep -Seconds 1
-          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
-          Start-Sleep -Milliseconds 800
-          C @(0x5B) 0x5A
-          Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\q_wide.png
-          T 0x1B
-          Start-Sleep -Seconds 1
-          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
-          Start-Sleep -Milliseconds 800
-          C @(0x5B) 0x28
-          Start-Sleep -Seconds 2
-          Rect notepad 300 240 640 520
+          SnapZone $np1 180 170 780 620
           Start-Sleep -Seconds 2
           (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
           Start-Sleep -Milliseconds 800
           C @(0x5B) 0x5A
           Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\q_narrow.png
+          & C:\rec\shot.ps1 C:\rec\r_wide.png
           T 0x1B
-          Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 80 -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
+          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
+          Start-Sleep -Milliseconds 800
+          SnapZone $np1 320 250 560 520
+          Start-Sleep -Seconds 2
+          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
+          Start-Sleep -Milliseconds 800
+          C @(0x5B) 0x5A
+          Start-Sleep -Seconds 3
+          & C:\rec\shot.ps1 C:\rec\r_narrow.png
+          T 0x1B
+          Start-Sleep -Seconds 1
+          StopRec
+          LogR 'ex_end' (RectOf $ex)
+          Get-ChildItem C:\rec\*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\rects.txt -Append
           exit 0
+
       - name: commit captures
         if: ${{ always() }}
         shell: pwsh
