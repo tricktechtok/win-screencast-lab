@@ -70,7 +70,6 @@ jobs:
           (New-Object -ComObject Shell.Application).MinimizeAll()
           HideConsoles
           Start-Process notepad -ArgumentList 'C:\Users\Public\Documents\My Work\Team notes.txt'; Start-Sleep -Seconds 3
-          Start-Process explorer -ArgumentList 'C:\Users\Public\Documents\My Work'; Start-Sleep -Seconds 4
           HideConsoles
           Focus 'notepad'
           C @(0x5B) 0x25
@@ -99,6 +98,9 @@ jobs:
           & C:\rec\shot.ps1 C:\rec\flyout_z2.png
           T 0x1B
           Start-Sleep -Seconds 1
+          Start-Process explorer -ArgumentList 'C:\Users\Public\Documents\My Work'
+          Start-Sleep -Seconds 4
+          HideConsoles
           Focus 'explorer'
           C @(0x5B) 0x27
           Start-Sleep -Seconds 3
