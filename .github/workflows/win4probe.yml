@@ -141,6 +141,15 @@ jobs:
           Start-Sleep -Seconds 3
           & C:\rec\shot.ps1 C:\rec\m_max.png
           T 0x1B
+          Start-Sleep -Seconds 1
+          Rect notepad 300 240 360 520
+          Start-Sleep -Seconds 2
+          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
+          Start-Sleep -Milliseconds 800
+          C @(0x5B) 0x5A
+          Start-Sleep -Seconds 3
+          & C:\rec\shot.ps1 C:\rec\m_narrow.png
+          T 0x1B
           Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue
           exit 0
       - name: commit captures
