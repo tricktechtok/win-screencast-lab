@@ -15,7 +15,7 @@ jobs:
       - name: install ffmpeg
         shell: pwsh
         run: choco install ffmpeg --no-progress -y
-      - name: record snap layouts
+      - name: record snap four zones
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
@@ -31,47 +31,49 @@ jobs:
             [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
           }
           '@
-          function T([byte]$vk) { [KK]::keybd_event($vk,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 120; [KK]::keybd_event($vk,0,2,[UIntPtr]::Zero); Start-Sleep -Milliseconds 200 }
-          function C([byte[]]$mods,[byte]$vk) { foreach($m in $mods){ [KK]::keybd_event($m,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 100 }; T $vk; foreach($m in $mods){ [KK]::keybd_event($m,0,2,[UIntPtr]::Zero) }; Start-Sleep -Milliseconds 500 }
+          function T([byte]$vk) { [KK]::keybd_event($vk,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 120; [KK]::keybd_event($vk,0,2,[UIntPtr]::Zero); Start-Sleep -Milliseconds 250 }
+          function C([byte[]]$mods,[byte]$vk) { foreach($m in $mods){ [KK]::keybd_event($m,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 100 }; T $vk; foreach($m in $mods){ [KK]::keybd_event($m,0,2,[UIntPtr]::Zero) }; Start-Sleep -Milliseconds 700 }
+          function Focus($name) { $p = Get-Process $name -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | Select-Object -First 1; if ($p) { (New-Object -ComObject WScript.Shell).AppActivate($p.Id) | Out-Null }; Start-Sleep -Seconds 2 }
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          Start-Sleep -Seconds 2
           Start-Process notepad
+          Start-Sleep -Seconds 2
+          Start-Process mspaint
           Start-Sleep -Seconds 3
           Start-Process explorer -ArgumentList 'C:\Windows'
-          Start-Sleep -Seconds 4
-          Start-Process mspaint
-          Start-Sleep -Seconds 6
-          $np = Get-Process notepad | Select-Object -First 1
-          (New-Object -ComObject WScript.Shell).AppActivate($np.Id) | Out-Null
-          Start-Sleep -Seconds 2
-          $ff = Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-framerate','30','-video_size','1920x1080','-i','desktop','-t','45','-c:v','libx264','-preset','veryfast','-crf','24','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\snapdemo.mp4' -PassThru -NoNewWindow
           Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\snap_a_start.png
+          Start-Process calc
+          Start-Sleep -Seconds 4
+          Focus 'notepad'
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-framerate','30','-video_size','1920x1080','-i','desktop','-t','46','-c:v','libx264','-preset','veryfast','-crf','24','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\snapdemo.mp4' -PassThru -NoNewWindow | Out-Null
+          Start-Sleep -Seconds 3
           C @(0x5B) 0x5A
           Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\snap_b_flyout.png
           T 0x27
-          Start-Sleep -Milliseconds 900
-          T 0x27
-          Start-Sleep -Milliseconds 900
+          Start-Sleep -Milliseconds 1200
+          T 0x28
+          Start-Sleep -Milliseconds 1200
           T 0x0D
           Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\snap_c_assist.png
-          T 0x09
-          Start-Sleep -Milliseconds 700
-          T 0x0D
-          Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\snap_d_two.png
-          $ex = Get-Process explorer -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | Select-Object -First 1
-          if ($ex) { (New-Object -ComObject WScript.Shell).AppActivate($ex.Id) | Out-Null }
-          Start-Sleep -Seconds 2
+          Focus 'notepad'
           C @(0x5B) 0x25
-          Start-Sleep -Seconds 3
           C @(0x5B) 0x26
-          Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\snap_e_arrow.png
-          Start-Sleep -Seconds 8
+          Start-Sleep -Seconds 2
+          Focus 'mspaint'
+          C @(0x5B) 0x27
+          C @(0x5B) 0x26
+          Start-Sleep -Seconds 2
+          Focus 'explorer'
+          C @(0x5B) 0x25
+          C @(0x5B) 0x28
+          Start-Sleep -Seconds 2
+          Focus 'calc'
+          C @(0x5B) 0x27
+          C @(0x5B) 0x28
+          Start-Sleep -Seconds 7
+          & C:\rec\shot.ps1 C:\rec\snap_final.png
           "WINDOWS: " + ((Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "$($_.ProcessName)=$($_.MainWindowTitle)" }) -join ' | ') | Out-File C:\rec\notes.txt -Append
-          $ff | Wait-Process -Timeout 120 -ErrorAction SilentlyContinue
-          "ffmpeg exited: $($ff.HasExited)" | Out-File C:\rec\notes.txt -Append
+          Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 120 -ErrorAction SilentlyContinue
           Get-ChildItem C:\rec\*.png,C:\rec\*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\pnglist.txt -Append
           exit 0
       - name: commit captures
