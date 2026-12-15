@@ -15,24 +15,22 @@ jobs:
       - name: install ffmpeg
         shell: pwsh
         run: choco install ffmpeg --no-progress -y
-      - name: record takes
+      - name: record w25
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
           New-Item -ItemType Directory -Force C:\rec | Out-Null
           Copy-Item scripts\*.ps1 C:\rec\ -ErrorAction SilentlyContinue
           powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
+          bcdedit /enum {current} 2>&1 | Out-File C:\rec\bcdedit.txt -Encoding utf8
           taskkill /IM LiveCaptions.exe /F 2>&1 | Out-Null
-          New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Force | Out-Null
           Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name HideIcons -Value 1 -Type DWord
           $work = 'C:\Users\Public\Documents\My Work'
           New-Item -ItemType Directory -Force $work | Out-Null
           New-Item -ItemType Directory -Force "$work\Screenshots" | Out-Null
           Set-Content "$work\Team notes.txt" "Weekly plan`r`n`r`nMonday - review the new layout for the channel.`r`nTuesday - record the first two clips and check the audio.`r`nWednesday - edit and send for review.`r`nThursday - publish and answer the comments.`r`nFriday - plan next week and update the calendar."
-          Set-Content "$work\Budget.txt" "Month      Planned    Actual`r`nJanuary     12000     11450`r`nFebruary    13500     13890`r`nMarch       14000     13210`r`nApril       15000     15640`r`nMay         15000     14780"
-          Set-Content "$work\Roadmap.txt" "Q1 - finish the Windows series and the Android series.`r`nQ2 - launch the shorts channel and the newsletter.`r`nQ3 - second camera and the new studio light."
-          try { Invoke-WebRequest -Uri 'https://picsum.photos/1400/900' -OutFile "$work\Holiday.jpg" -MaximumRedirection 5 -TimeoutSec 40 } catch { "photo failed" | Out-File C:\rec\notes.txt -Append }
-          try { Invoke-WebRequest -Uri 'https://www.orimi.com/pdf-test.pdf' -OutFile "$work\Report.pdf" -TimeoutSec 40 } catch { "pdf failed" | Out-File C:\rec\notes.txt -Append }
+          Set-Content "$work\Budget.txt" "Month      Planned    Actual`r`nJanuary     12000     11450`r`nFebruary    13500     13890`r`nMarch       14000     13210"
+          Set-Content "$work\Roadmap.txt" "Q1 - finish the Windows series.`r`nQ2 - launch the shorts channel."
           Add-Type -TypeDefinition @'
           using System;
           using System.Runtime.InteropServices;
@@ -48,12 +46,10 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $bmp = New-Object System.Drawing.Bitmap 1920,1080
           $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $br = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.Point 0,0), (New-Object System.Drawing.Point 1920,1080), ([System.Drawing.Color]::FromArgb(16,26,44)), ([System.Drawing.Color]::FromArgb(44,78,118))
+          $br = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.Point 0,0), (New-Object System.Drawing.Point 1920,1080), ([System.Drawing.Color]::FromArgb(20,32,52)), ([System.Drawing.Color]::FromArgb(48,84,124))
           $g.FillRectangle($br,0,0,1920,1080); $g.Dispose(); $bmp.Save('C:\rec\wall.png'); $bmp.Dispose()
-          [KK]::SystemParametersInfo(20,0,'C:\rec\wall.png',3) | Out-Null
           Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name Wallpaper -Value 'C:\rec\wall.png'
           Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name WallpaperStyle -Value '10'
-          Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name TileWallpaper -Value '0'
           Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 3
           Start-Process explorer
@@ -64,39 +60,37 @@ jobs:
           function C([byte[]]$mods,[byte]$vk) { foreach($m in $mods){ [KK]::keybd_event($m,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 100 }; T $vk; foreach($m in $mods){ [KK]::keybd_event($m,0,2,[UIntPtr]::Zero) }; Start-Sleep -Milliseconds 600 }
           function MoveTo([int]$x,[int]$y,[int]$ms) { $p=[System.Windows.Forms.Cursor]::Position; $n=24; for($i=1;$i -le $n;$i++){ $nx=[int]($p.X+($x-$p.X)*$i/$n); $ny=[int]($p.Y+($y-$p.Y)*$i/$n); [KK]::SetCursorPos($nx,$ny) | Out-Null; Start-Sleep -Milliseconds ([int]($ms/$n)) } }
           function Click { [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 90; [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero) }
-          function RClick { [KK]::mouse_event(0x0008,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 90; [KK]::mouse_event(0x0010,0,0,0,[UIntPtr]::Zero) }
-          function Place($proc,[int]$x,[int]$y,[int]$w,[int]$h) { $p=Get-Process $proc -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1; if($p){ [KK]::SetWindowPos($p.MainWindowHandle,[IntPtr]::Zero,$x,$y,$w,$h,0x0040) | Out-Null }; Start-Sleep -Milliseconds 700 }
+          function H($proc) { $p=Get-Process $proc -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1; if($p){ return $p.MainWindowHandle } else { return [IntPtr]::Zero } }
+          function Rect($proc,[int]$x,[int]$y,[int]$w,[int]$h) { $hh=H $proc; if($hh -ne [IntPtr]::Zero){ [KK]::SetWindowPos($hh,[IntPtr]::Zero,$x,$y,$w,$h,0x0040) | Out-Null }; Start-Sleep -Milliseconds 600 }
           function Focus($proc) { $p=Get-Process $proc -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | Select-Object -First 1; if($p){ (New-Object -ComObject WScript.Shell).AppActivate($p.Id) | Out-Null }; Start-Sleep -Milliseconds 800 }
           function HideConsoles {
             foreach ($n in @('WindowsTerminal','conhost','OpenConsole','pwsh','powershell','node','Runner.Listener','Runner.Worker','cmd')) {
               Get-Process $n -ErrorAction SilentlyContinue | ForEach-Object { $h=$_.MainWindowHandle; if($h -ne [IntPtr]::Zero){ [KK]::ShowWindow($h,0)|Out-Null; [KK]::SetWindowPos($h,[IntPtr]::Zero,-4000,-4000,100,100,0x0010)|Out-Null } }
             }
           }
-          $patch = New-Object System.Windows.Forms.Form
-          $patch.FormBorderStyle = 'None'; $patch.StartPosition = 'Manual'
-          $patch.Location = New-Object System.Drawing.Point 1430,1005
-          $patch.Size = New-Object System.Drawing.Size 490,75
-          $patch.BackColor = [System.Drawing.Color]::FromArgb(44,78,118)
-          $patch.TopMost = $true; $patch.ShowInTaskbar = $false
-          $patch.Show()
-          Start-Sleep -Seconds 1
           (New-Object -ComObject Shell.Application).MinimizeAll()
           HideConsoles
           Start-Process notepad -ArgumentList 'C:\Users\Public\Documents\My Work\Team notes.txt'; Start-Sleep -Seconds 3
-          Start-Process mspaint -ArgumentList 'C:\Users\Public\Documents\My Work\Holiday.jpg'; Start-Sleep -Seconds 4
+          Start-Process mspaint -ArgumentList 'C:\Windows\Web\Wallpaper\Windows\img0.jpg'; Start-Sleep -Seconds 4
           Start-Process explorer -ArgumentList 'C:\Users\Public\Documents\My Work'; Start-Sleep -Seconds 4
           Start-Process control; Start-Sleep -Seconds 4
           HideConsoles
-          & C:\rec\shot.ps1 C:\rec\pre_check.png
-          Place 'notepad' 300 200 1300 620
+          $patch = New-Object System.Windows.Forms.Form
+          $patch.FormBorderStyle = 'None'; $patch.StartPosition = 'Manual'
+          $patch.Location = New-Object System.Drawing.Point 1420,1000
+          $patch.Size = New-Object System.Drawing.Size 500,80
+          $patch.BackColor = [System.Drawing.Color]::FromArgb(48,84,124)
+          $patch.TopMost = $true; $patch.ShowInTaskbar = $false
+          $patch.Show()
+          Start-Sleep -Seconds 1
+          Rect 'notepad' 300 200 1300 620
           Focus 'notepad'
-          C @(0x11) 0xBB
-          C @(0x11) 0xBB
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','78','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w25_snap.mp4' -PassThru -NoNewWindow | Out-Null
+          Start-Sleep -Seconds 1
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','72','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w25_snap.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 3
-          MoveTo 1569 190 1600
+          MoveTo 1531 216 1600
           Start-Sleep -Seconds 3
-          MoveTo 1500 300 900
+          MoveTo 1460 320 900
           Start-Sleep -Seconds 2
           T 0x27
           Start-Sleep -Milliseconds 1200
@@ -104,72 +98,27 @@ jobs:
           Start-Sleep -Milliseconds 1200
           T 0x0D
           Start-Sleep -Seconds 3
-          MoveTo 900 760 1200
+          Rect 'notepad' 0 0 960 540
           Start-Sleep -Seconds 1
-          Click
-          Start-Sleep -Seconds 2
-          Place 'notepad' 0 0 960 540
+          Rect 'mspaint' 960 0 960 540
           Start-Sleep -Seconds 1
-          Place 'mspaint' 960 0 960 540
+          Rect 'explorer' 0 540 960 540
           Start-Sleep -Seconds 1
-          Place 'explorer' 0 540 960 540
+          Rect 'control' 960 540 960 540
           Start-Sleep -Seconds 1
-          Place 'control' 960 540 960 540
-          Start-Sleep -Seconds 2
-          MoveTo 480 300 1200
+          [KK]::SetWindowPos($patch.Handle, [IntPtr](-1), 1420, 1000, 500, 80, 0x0010) | Out-Null
+          MoveTo 480 280 1300
           Start-Sleep -Seconds 1
-          MoveTo 1440 300 1400
+          MoveTo 1440 280 1400
           Start-Sleep -Seconds 1
           MoveTo 480 800 1400
           Start-Sleep -Seconds 1
           MoveTo 1440 800 1400
-          Start-Sleep -Seconds 1
-          MoveTo 960 1000 1400
-          Start-Sleep -Seconds 7
-          Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 8
           & C:\rec\shot.ps1 C:\rec\w25_final.png
-          HideConsoles
-          Focus 'notepad'
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','80','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w20_desktops.mp4' -PassThru -NoNewWindow | Out-Null
-          Start-Sleep -Seconds 3
-          C @(0x5B) 0x09
-          Start-Sleep -Seconds 4
-          MoveTo 480 620 1500
-          Start-Sleep -Seconds 2
-          RClick
-          Start-Sleep -Seconds 2
-          & C:\rec\shot.ps1 C:\rec\w20_menu.png
-          MoveTo 520 650 700
-          Start-Sleep -Milliseconds 800
-          Click
-          Start-Sleep -Seconds 2
-          (New-Object -ComObject WScript.Shell).SendKeys('Work')
-          Start-Sleep -Seconds 1
-          T 0x0D
-          Start-Sleep -Seconds 2
-          T 0x1B
-          Start-Sleep -Seconds 2
-          C @(0x5B,0xA2) 0x44
-          Start-Sleep -Seconds 3
-          C @(0x5B) 0x09
-          Start-Sleep -Seconds 4
-          MoveTo 780 620 1500
-          Start-Sleep -Seconds 2
-          RClick
-          Start-Sleep -Seconds 2
-          MoveTo 830 700 800
-          Start-Sleep -Milliseconds 800
-          Click
-          Start-Sleep -Seconds 4
-          C @(0x5B,0xA2) 0x73
-          Start-Sleep -Seconds 3
-          C @(0x5B) 0x09
-          Start-Sleep -Seconds 4
-          MoveTo 960 1000 1200
-          Start-Sleep -Seconds 4
           Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue
-          & C:\rec\shot.ps1 C:\rec\w20_final.png
-          Get-ChildItem C:\rec\*.png,C:\rec\*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\pnglist.txt -Append
+          & C:\rec\shot.ps1 C:\rec\w25_end.png
+          Get-ChildItem C:\rec\*.png,C:\rec\*.mp4,C:\rec\*.txt | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\pnglist.txt -Append
           exit 0
       - name: commit captures
         if: ${{ always() }}
@@ -179,7 +128,7 @@ jobs:
           New-Item -ItemType Directory -Force captures\${{ github.run_id }} | Out-Null
           Copy-Item C:\rec\*.png "captures\${{ github.run_id }}\" -ErrorAction SilentlyContinue
           Copy-Item C:\rec\*.mp4 "captures\${{ github.run_id }}\" -ErrorAction SilentlyContinue
-          Copy-Item C:\rec\pnglist.txt "captures\${{ github.run_id }}\" -ErrorAction SilentlyContinue
+          Copy-Item C:\rec\bcdedit.txt "captures\${{ github.run_id }}\" -ErrorAction SilentlyContinue
           git config user.name tricktechtok
           git config user.email tricktechtok@users.noreply.github.com
           git add captures
