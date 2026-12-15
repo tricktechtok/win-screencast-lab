@@ -15,7 +15,7 @@ jobs:
       - name: install ffmpeg
         shell: pwsh
         run: choco install ffmpeg --no-progress -y
-      - name: record snap and desktops
+      - name: record takes
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
@@ -23,6 +23,8 @@ jobs:
           Copy-Item scripts\*.ps1 C:\rec\ -ErrorAction SilentlyContinue
           powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
           taskkill /IM LiveCaptions.exe /F 2>&1 | Out-Null
+          New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Force | Out-Null
+          Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name HideIcons -Value 1 -Type DWord
           Add-Type -TypeDefinition @'
           using System;
           using System.Runtime.InteropServices;
@@ -35,46 +37,53 @@ jobs:
             [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, string c, uint d);
           }
           '@
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $bmp = New-Object System.Drawing.Bitmap 1920,1080
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $br = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.Point 0,0), (New-Object System.Drawing.Point 1920,1080), ([System.Drawing.Color]::FromArgb(16,26,44)), ([System.Drawing.Color]::FromArgb(38,68,104))
+          $g.FillRectangle($br,0,0,1920,1080); $g.Dispose(); $bmp.Save('C:\rec\wall.png'); $bmp.Dispose()
+          [KK]::SystemParametersInfo(20,0,'C:\rec\wall.png',3) | Out-Null
+          Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 3
+          Start-Process explorer
+          Start-Sleep -Seconds 4
           function T([byte]$vk) { [KK]::keybd_event($vk,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 120; [KK]::keybd_event($vk,0,2,[UIntPtr]::Zero); Start-Sleep -Milliseconds 250 }
           function C([byte[]]$mods,[byte]$vk) { foreach($m in $mods){ [KK]::keybd_event($m,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 100 }; T $vk; foreach($m in $mods){ [KK]::keybd_event($m,0,2,[UIntPtr]::Zero) }; Start-Sleep -Milliseconds 600 }
-          function MoveTo([int]$x,[int]$y,[int]$ms) { $p=[System.Windows.Forms.Cursor]::Position; $n=20; for($i=1;$i -le $n;$i++){ $nx=[int]($p.X+($x-$p.X)*$i/$n); $ny=[int]($p.Y+($y-$p.Y)*$i/$n); [KK]::SetCursorPos($nx,$ny) | Out-Null; Start-Sleep -Milliseconds ([int]($ms/$n)) } }
+          function MoveTo([int]$x,[int]$y,[int]$ms) { $p=[System.Windows.Forms.Cursor]::Position; $n=24; for($i=1;$i -le $n;$i++){ $nx=[int]($p.X+($x-$p.X)*$i/$n); $ny=[int]($p.Y+($y-$p.Y)*$i/$n); [KK]::SetCursorPos($nx,$ny) | Out-Null; Start-Sleep -Milliseconds ([int]($ms/$n)) } }
           function Click { [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 90; [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero) }
-          function Place($proc,[int]$x,[int]$y,[int]$w,[int]$h) { $p=Get-Process $proc -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1; if($p){ [KK]::SetWindowPos($p.MainWindowHandle,[IntPtr]::Zero,$x,$y,$w,$h,0x0040) | Out-Null }; Start-Sleep -Milliseconds 800 }
-          function Focus($proc) { $p=Get-Process $proc -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | Select-Object -First 1; if($p){ (New-Object -ComObject WScript.Shell).AppActivate($p.Id) | Out-Null }; Start-Sleep -Milliseconds 900 }
+          function RClick { [KK]::mouse_event(0x0008,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 90; [KK]::mouse_event(0x0010,0,0,0,[UIntPtr]::Zero) }
+          function Place($proc,[int]$x,[int]$y,[int]$w,[int]$h) { $p=Get-Process $proc -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1; if($p){ [KK]::SetWindowPos($p.MainWindowHandle,[IntPtr]::Zero,$x,$y,$w,$h,0x0040) | Out-Null }; Start-Sleep -Milliseconds 700 }
+          function Focus($proc) { $p=Get-Process $proc -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | Select-Object -First 1; if($p){ (New-Object -ComObject WScript.Shell).AppActivate($p.Id) | Out-Null }; Start-Sleep -Milliseconds 800 }
           function HideConsoles {
             foreach ($n in @('WindowsTerminal','conhost','OpenConsole','pwsh','powershell','node','Runner.Listener','Runner.Worker','cmd')) {
               Get-Process $n -ErrorAction SilentlyContinue | ForEach-Object { $h=$_.MainWindowHandle; if($h -ne [IntPtr]::Zero){ [KK]::ShowWindow($h,0)|Out-Null; [KK]::SetWindowPos($h,[IntPtr]::Zero,-4000,-4000,100,100,0x0010)|Out-Null } }
             }
           }
-          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-          $bmp = New-Object System.Drawing.Bitmap 1920,1080
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $br = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.Point 0,0), (New-Object System.Drawing.Point 1920,1080), ([System.Drawing.Color]::FromArgb(18,28,48)), ([System.Drawing.Color]::FromArgb(40,72,110))
-          $g.FillRectangle($br,0,0,1920,1080); $g.Dispose(); $bmp.Save('C:\rec\wall.png'); $bmp.Dispose()
-          [KK]::SystemParametersInfo(20,0,'C:\rec\wall.png',3) | Out-Null
-          Start-Sleep -Seconds 2
-          New-Item -Path 'HKCU:\Control Panel\Desktop' -Force | Out-Null
-          Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name LogPixels -Value 144 -Type DWord
-          Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name Win8DpiScaling -Value 1 -Type DWord
-          (New-Object -ComObject Shell.Application).MinimizeAll()
+          $patch = New-Object System.Windows.Forms.Form
+          $patch.FormBorderStyle = 'None'; $patch.StartPosition = 'Manual'
+          $patch.Location = New-Object System.Drawing.Point 1450,930
+          $patch.Size = New-Object System.Drawing.Size 470,80
+          $patch.BackColor = [System.Drawing.Color]::FromArgb(20,34,58)
+          $patch.TopMost = $true; $patch.ShowInTaskbar = $false
+          $patch.Show()
           Start-Sleep -Seconds 1
+          (New-Object -ComObject Shell.Application).MinimizeAll()
           HideConsoles
           Start-Process notepad; Start-Sleep -Seconds 2
           Start-Process mspaint; Start-Sleep -Seconds 3
-          Start-Process explorer -ArgumentList 'C:\Windows'; Start-Sleep -Seconds 3
-          Start-Process control; Start-Sleep -Seconds 4
+          Start-Process explorer -ArgumentList 'C:\Windows'; Start-Sleep -Seconds 4
           HideConsoles
-          Place 'notepad' 260 140 1400 800
-          Place 'mspaint' 300 180 1320 760
-          Place 'explorer' 340 220 1300 740
-          Place 'control' 380 260 1240 700
+          Place 'notepad' 300 200 1300 640
           Focus 'notepad'
-          HideConsoles
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','105','-c:v','libx264','-preset','veryfast','-crf','22','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w25_snap.mp4' -PassThru -NoNewWindow | Out-Null
-          Start-Sleep -Seconds 2
-          MoveTo 1311 136 1400
+          C @(0x11) 0xBB
+          C @(0x11) 0xBB
+          C @(0x11) 0xBB
+          Start-Sleep -Seconds 1
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','75','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w25_snap.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 3
-          MoveTo 1270 210 900
+          MoveTo 1569 190 1600
+          Start-Sleep -Seconds 3
+          MoveTo 1500 300 900
           Start-Sleep -Seconds 2
           T 0x27
           Start-Sleep -Milliseconds 1200
@@ -82,59 +91,62 @@ jobs:
           Start-Sleep -Milliseconds 1200
           T 0x0D
           Start-Sleep -Seconds 3
-          MoveTo 900 700 1200
+          MoveTo 900 760 1200
           Start-Sleep -Seconds 1
           Click
-          Start-Sleep -Seconds 3
-          Focus 'explorer'
-          MoveTo 700 300 1000
-          Start-Sleep -Milliseconds 600
-          Click
-          Start-Sleep -Seconds 1
-          C @(0x5B) 0x25
-          C @(0x5B) 0x28
           Start-Sleep -Seconds 2
-          Focus 'control'
-          MoveTo 800 400 1000
-          Start-Sleep -Milliseconds 600
+          Focus 'mspaint'
+          MoveTo 700 300 1000
           Click
           Start-Sleep -Seconds 1
           C @(0x5B) 0x27
           C @(0x5B) 0x28
-          Start-Sleep -Seconds 3
-          MoveTo 960 1050 900
-          Start-Sleep -Seconds 4
+          Start-Sleep -Seconds 2
+          Focus 'explorer'
+          MoveTo 500 250 1000
+          Click
+          Start-Sleep -Seconds 1
+          C @(0x5B) 0x27
+          C @(0x5B) 0x26
+          Start-Sleep -Seconds 2
+          Focus 'notepad'
+          C @(0x5B) 0x25
+          C @(0x5B) 0x26
+          Start-Sleep -Seconds 2
+          MoveTo 960 980 1200
+          Start-Sleep -Seconds 6
           Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue
           & C:\rec\shot.ps1 C:\rec\w25_final.png
           HideConsoles
           Focus 'notepad'
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','105','-c:v','libx264','-preset','veryfast','-crf','22','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w20_desktops.mp4' -PassThru -NoNewWindow | Out-Null
-          Start-Sleep -Seconds 2
-          MoveTo 100 1050 900
-          Start-Sleep -Seconds 1
-          C @(0x5B,0xA2) 0x44
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','70','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w20_desktops.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 3
-          MoveTo 300 300 800
-          Start-Sleep -Seconds 1
-          C @(0x5B,0xA2) 0x27
-          Start-Sleep -Seconds 2
-          C @(0x5B,0xA2) 0x25
-          Start-Sleep -Seconds 2
           C @(0x5B) 0x09
-          Start-Sleep -Seconds 3
-          MoveTo 480 520 1200
-          Start-Sleep -Seconds 2
-          [KK]::mouse_event(0x0008,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 90; [KK]::mouse_event(0x0010,0,0,0,[UIntPtr]::Zero)
+          Start-Sleep -Seconds 4
+          MoveTo 500 600 1400
           Start-Sleep -Seconds 2
           T 0x1B
           Start-Sleep -Seconds 1
+          C @(0x5B,0xA2) 0x44
+          Start-Sleep -Seconds 3
+          C @(0x5B) 0x09
+          Start-Sleep -Seconds 4
+          MoveTo 620 600 1400
+          Start-Sleep -Seconds 2
+          RClick
+          Start-Sleep -Seconds 3
+          T 0x1B
+          Start-Sleep -Seconds 1
+          T 0x1B
+          Start-Sleep -Seconds 2
           C @(0x5B,0xA2) 0x73
           Start-Sleep -Seconds 3
-          MoveTo 960 1050 900
+          C @(0x5B) 0x09
+          Start-Sleep -Seconds 4
+          MoveTo 960 980 1200
           Start-Sleep -Seconds 3
           Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue
           & C:\rec\shot.ps1 C:\rec\w20_final.png
-          "WINDOWS: " + ((Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "$($_.ProcessName)=$($_.MainWindowTitle)" }) -join ' | ') | Out-File C:\rec\notes.txt -Append
           Get-ChildItem C:\rec\*.png,C:\rec\*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\pnglist.txt -Append
           exit 0
       - name: commit captures
@@ -145,7 +157,6 @@ jobs:
           New-Item -ItemType Directory -Force captures\${{ github.run_id }} | Out-Null
           Copy-Item C:\rec\*.png "captures\${{ github.run_id }}\" -ErrorAction SilentlyContinue
           Copy-Item C:\rec\*.mp4 "captures\${{ github.run_id }}\" -ErrorAction SilentlyContinue
-          Copy-Item C:\rec\notes.txt "captures\${{ github.run_id }}\" -ErrorAction SilentlyContinue
           Copy-Item C:\rec\pnglist.txt "captures\${{ github.run_id }}\" -ErrorAction SilentlyContinue
           git config user.name tricktechtok
           git config user.email tricktechtok@users.noreply.github.com
