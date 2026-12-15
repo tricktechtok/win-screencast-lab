@@ -51,10 +51,15 @@ jobs:
           $br = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.Point 0,0), (New-Object System.Drawing.Point 1920,1080), ([System.Drawing.Color]::FromArgb(16,26,44)), ([System.Drawing.Color]::FromArgb(44,78,118))
           $g.FillRectangle($br,0,0,1920,1080); $g.Dispose(); $bmp.Save('C:\rec\wall.png'); $bmp.Dispose()
           [KK]::SystemParametersInfo(20,0,'C:\rec\wall.png',3) | Out-Null
+          Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name Wallpaper -Value 'C:\rec\wall.png'
+          Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name WallpaperStyle -Value '10'
+          Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name TileWallpaper -Value '0'
           Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 3
           Start-Process explorer
           Start-Sleep -Seconds 4
+          [KK]::SystemParametersInfo(20,0,'C:\rec\wall.png',3) | Out-Null
+          Start-Sleep -Seconds 3
           function T([byte]$vk) { [KK]::keybd_event($vk,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 120; [KK]::keybd_event($vk,0,2,[UIntPtr]::Zero); Start-Sleep -Milliseconds 250 }
           function C([byte[]]$mods,[byte]$vk) { foreach($m in $mods){ [KK]::keybd_event($m,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 100 }; T $vk; foreach($m in $mods){ [KK]::keybd_event($m,0,2,[UIntPtr]::Zero) }; Start-Sleep -Milliseconds 600 }
           function MoveTo([int]$x,[int]$y,[int]$ms) { $p=[System.Windows.Forms.Cursor]::Position; $n=24; for($i=1;$i -le $n;$i++){ $nx=[int]($p.X+($x-$p.X)*$i/$n); $ny=[int]($p.Y+($y-$p.Y)*$i/$n); [KK]::SetCursorPos($nx,$ny) | Out-Null; Start-Sleep -Milliseconds ([int]($ms/$n)) } }
@@ -71,7 +76,7 @@ jobs:
           $patch.FormBorderStyle = 'None'; $patch.StartPosition = 'Manual'
           $patch.Location = New-Object System.Drawing.Point 1430,1005
           $patch.Size = New-Object System.Drawing.Size 490,75
-          $patch.BackColor = [System.Drawing.Color]::FromArgb(42,74,112)
+          $patch.BackColor = [System.Drawing.Color]::FromArgb(44,78,118)
           $patch.TopMost = $true; $patch.ShowInTaskbar = $false
           $patch.Show()
           Start-Sleep -Seconds 1
@@ -80,7 +85,7 @@ jobs:
           Start-Process notepad -ArgumentList 'C:\Users\Public\Documents\My Work\Team notes.txt'; Start-Sleep -Seconds 3
           Start-Process mspaint -ArgumentList 'C:\Users\Public\Documents\My Work\Holiday.jpg'; Start-Sleep -Seconds 4
           Start-Process explorer -ArgumentList 'C:\Users\Public\Documents\My Work'; Start-Sleep -Seconds 4
-          Start-Process msedge -ArgumentList 'C:\Users\Public\Documents\My Work\Report.pdf'; Start-Sleep -Seconds 8
+          Start-Process notepad -ArgumentList 'C:\Users\Public\Documents\My Work\Budget.txt'; Start-Sleep -Seconds 3
           HideConsoles
           & C:\rec\shot.ps1 C:\rec\pre_check.png
           Place 'notepad' 300 200 1300 620
@@ -117,7 +122,7 @@ jobs:
           C @(0x5B) 0x27
           C @(0x5B) 0x26
           Start-Sleep -Seconds 2
-          Focus 'msedge'
+          Focus 'notepad'
           MoveTo 800 400 1000
           Click
           Start-Sleep -Seconds 1
