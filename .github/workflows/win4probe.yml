@@ -85,7 +85,7 @@ jobs:
           Start-Process notepad -ArgumentList 'C:\Users\Public\Documents\My Work\Team notes.txt'; Start-Sleep -Seconds 3
           Start-Process mspaint -ArgumentList 'C:\Users\Public\Documents\My Work\Holiday.jpg'; Start-Sleep -Seconds 4
           Start-Process explorer -ArgumentList 'C:\Users\Public\Documents\My Work'; Start-Sleep -Seconds 4
-          Start-Process notepad -ArgumentList 'C:\Users\Public\Documents\My Work\Budget.txt'; Start-Sleep -Seconds 3
+          Start-Process control; Start-Sleep -Seconds 4
           HideConsoles
           & C:\rec\shot.ps1 C:\rec\pre_check.png
           Place 'notepad' 300 200 1300 620
@@ -108,31 +108,22 @@ jobs:
           Start-Sleep -Seconds 1
           Click
           Start-Sleep -Seconds 2
-          Focus 'mspaint'
-          MoveTo 700 300 1000
-          Click
+          Place 'notepad' 0 0 960 540
           Start-Sleep -Seconds 1
-          C @(0x5B) 0x27
-          C @(0x5B) 0x28
-          Start-Sleep -Seconds 2
-          Focus 'explorer'
-          MoveTo 500 250 1000
-          Click
+          Place 'mspaint' 960 0 960 540
           Start-Sleep -Seconds 1
-          C @(0x5B) 0x27
-          C @(0x5B) 0x26
-          Start-Sleep -Seconds 2
-          Focus 'notepad'
-          MoveTo 800 400 1000
-          Click
+          Place 'explorer' 0 540 960 540
           Start-Sleep -Seconds 1
-          C @(0x5B) 0x27
-          C @(0x5B) 0x28
+          Place 'control' 960 540 960 540
           Start-Sleep -Seconds 2
-          Focus 'notepad'
-          C @(0x5B) 0x25
-          C @(0x5B) 0x26
-          Start-Sleep -Seconds 2
+          MoveTo 480 300 1200
+          Start-Sleep -Seconds 1
+          MoveTo 1440 300 1400
+          Start-Sleep -Seconds 1
+          MoveTo 480 800 1400
+          Start-Sleep -Seconds 1
+          MoveTo 1440 800 1400
+          Start-Sleep -Seconds 1
           MoveTo 960 1000 1400
           Start-Sleep -Seconds 7
           Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue
