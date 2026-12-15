@@ -153,37 +153,7 @@ jobs:
             SnapZone $np1 0 0 960 1040
             SnapZone $np2 960 0 960 1040
             LogR 'np1_half' (RectOf $np1)
-          Add-Type -TypeDefinition @'
-          using System;
-          using System.Text;
-          using System.Collections.Generic;
-          using System.Runtime.InteropServices;
-          public class WU {
-            public delegate bool EnumProc(IntPtr h, IntPtr l);
-            [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
-            [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
-            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-            [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
-            public static List<string> Titles() {
-              var list = new List<string>();
-              EnumWindows(delegate(IntPtr h, IntPtr l) {
-                if (IsWindowVisible(h)) { var sb = new StringBuilder(512); GetWindowText(h, sb, 512); if (sb.Length > 0) list.Add(h.ToInt64().ToString() + "|" + sb.ToString()); }
-                return true;
-              }, IntPtr.Zero);
-              return list;
-            }
-          }
-          '@
-          function LogTitles { [WU]::Titles() | ForEach-Object { $_ } | Out-File C:\rec\windows.txt -Append }
-          function KillDlg {
-            foreach ($t in [WU]::Titles()) {
-              $p = $t -split '\|',2
-              if ($p.Count -eq 2 -and $p[1] -match 'paging|System Properties|Windows created|Virtual Memory') {
-                [WU]::PostMessage([IntPtr]([int64]$p[0]),0x0010,[IntPtr]::Zero,[IntPtr]::Zero) | Out-Null
-                "closed: $($p[1])" | Out-File C:\rec\rects.txt -Append
-              }
-            }
-            Start-Sleep -Milliseconds 600
+            LogR 'np2_half' (RectOf $np2)
           }
           "=== setup ===" | Out-File C:\rec\rects.txt
           Start-Sleep -Seconds 3
@@ -276,8 +246,6 @@ jobs:
           StopRec
           LogTitles
           Get-ChildItem C:\rec\*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\rects.txt -Append
-          exit 0
-
       - name: commit captures
         if: ${{ always() }}
         shell: pwsh
