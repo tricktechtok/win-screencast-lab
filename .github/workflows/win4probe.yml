@@ -28,6 +28,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
+          $ffx = Get-ChildItem C:\ff -Recurse -Filter ffmpeg.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($ffx) { $env:PATH = "$($ffx.DirectoryName);$env:PATH" }
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { throw 'ffmpeg not on PATH in record step' }
           New-Item -ItemType Directory -Force C:\rec | Out-Null
           Copy-Item scripts\*.ps1 C:\rec\ -ErrorAction SilentlyContinue
           powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
