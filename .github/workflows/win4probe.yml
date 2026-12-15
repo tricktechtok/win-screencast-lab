@@ -1,6 +1,9 @@
 name: win4probe
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/win4probe.yml'
 permissions:
   contents: write
 jobs:
