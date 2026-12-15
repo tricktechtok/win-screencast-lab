@@ -74,36 +74,29 @@ jobs:
           Start-Process explorer -ArgumentList 'C:\Users\Public\Documents\My Work'; Start-Sleep -Seconds 4
           Start-Process charmap; Start-Sleep -Seconds 4
           HideConsoles
-          Rect 'notepad' 300 200 1300 620
+          Rect 'explorer' 0 0 960 1080
+          Rect 'notepad' 700 200 1100 600
           Focus 'notepad'
           Start-Sleep -Seconds 1
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','75','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w25_snap.mp4' -PassThru -NoNewWindow | Out-Null
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','62','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w25_snap.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 3
-          MoveTo 1531 216 1700
-          Start-Sleep -Seconds 3
-          MoveTo 1460 330 1000
-          Start-Sleep -Seconds 2
-          T 0x27
-          Start-Sleep -Milliseconds 1300
-          T 0x28
-          Start-Sleep -Milliseconds 1300
-          T 0x0D
-          Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\after_pick.png
-          MoveTo 1440 270 1300
+          MoveTo 1731 216 1800
           Start-Sleep -Seconds 1
-          Click
-          Start-Sleep -Seconds 2
-          MoveTo 480 810 1500
-          Start-Sleep -Seconds 1
-          Click
-          Start-Sleep -Seconds 2
-          MoveTo 1440 810 1500
-          Start-Sleep -Seconds 1
-          Click
+          & C:\rec\shot.ps1 C:\rec\flyout_a.png
           Start-Sleep -Seconds 3
-          MoveTo 960 540 1200
-          Start-Sleep -Seconds 8
+          & C:\rec\shot.ps1 C:\rec\flyout_b.png
+          MoveTo 1660 320 1200
+          Start-Sleep -Seconds 2
+          & C:\rec\shot.ps1 C:\rec\flyout_c.png
+          T 0x1B
+          Start-Sleep -Seconds 1
+          C @(0x5B) 0x25
+          Start-Sleep -Seconds 2
+          Focus 'explorer'
+          C @(0x5B) 0x27
+          Start-Sleep -Seconds 2
+          MoveTo 1200 400 1400
+          Start-Sleep -Seconds 6
           & C:\rec\shot.ps1 C:\rec\w25_final.png
           Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue
           Get-ChildItem C:\rec\*.png,C:\rec\*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\pnglist.txt -Append
