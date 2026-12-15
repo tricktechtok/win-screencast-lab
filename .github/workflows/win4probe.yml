@@ -91,19 +91,48 @@ jobs:
           Start-Sleep -Seconds 2
           T 0x1B
           Start-Sleep -Seconds 2
+          Start-Process explorer -ArgumentList 'C:\Users\Public\Documents\My Work'; Start-Sleep -Seconds 4
           HideConsoles
           $np1 = Get-Process notepad | Select-Object -First 1
           $mp = Get-Process mspaint | Select-Object -First 1
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','45','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot4_edges.mp4' -PassThru -NoNewWindow | Out-Null
+          $ex = Get-Process explorer | Where-Object { $_.MainWindowTitle -ne '' } | Select-Object -First 1
+          function DragSnap($proc, [int]$cx, [int]$cy) {
+            (New-Object -ComObject WScript.Shell).AppActivate($proc.Id) | Out-Null
+            Start-Sleep -Milliseconds 900
+            $h = $proc.MainWindowHandle
+            $r = New-Object WR+R
+            [WR]::GetWindowRect($h, [ref]$r) | Out-Null
+            $px = [int](($r.L + $r.Rt) / 2)
+            $py = [int]($r.T + 14)
+            MoveTo $px $py 800
+            Start-Sleep -Milliseconds 500
+            [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 500
+            MoveTo ($px + 30) ($py + 30) 500
+            Start-Sleep -Milliseconds 400
+            MoveTo $cx $cy 1600
+            Start-Sleep -Milliseconds 900
+            [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
+            Start-Sleep -Seconds 2
+          }
+          DragSnap $ex 1860 1020
+          DragSnap $mp 60 1020
+          Start-Sleep -Seconds 2
+          & C:\rec\shot.ps1 C:\rec\l_base.png
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','50','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot4_edges.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 3
           (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
           Start-Sleep -Milliseconds 900
           C @(0x5B) 0x25
+          Start-Sleep -Milliseconds 700
+          C @(0x5B) 0x26
           Start-Sleep -Seconds 2
           & C:\rec\shot.ps1 C:\rec\s4_left.png
           (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
           Start-Sleep -Milliseconds 900
           C @(0x5B) 0x27
+          Start-Sleep -Milliseconds 700
+          C @(0x5B) 0x26
           Start-Sleep -Seconds 2
           & C:\rec\shot.ps1 C:\rec\s4_right.png
           $h = $np1.MainWindowHandle
@@ -118,33 +147,33 @@ jobs:
           MoveTo ($px - 20) ($py + 20) 500
           Start-Sleep -Milliseconds 400
           MoveTo 700 8 1800
-          Start-Sleep -Milliseconds 1500
+          Start-Sleep -Milliseconds 1600
           & C:\rec\shot.ps1 C:\rec\s4_preview.png
           Start-Sleep -Milliseconds 300
           [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
           Start-Sleep -Seconds 3
           & C:\rec\shot.ps1 C:\rec\s4_after.png
-          Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 70 -ErrorAction SilentlyContinue
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','40','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot5_picker.mp4' -PassThru -NoNewWindow | Out-Null
+          Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 80 -ErrorAction SilentlyContinue
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','45','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot5_picker.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 3
-          (New-Object -ComObject WScript.Shell).AppActivate($mp.Id) | Out-Null
+          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
           Start-Sleep -Milliseconds 900
-          C @(0x5B) 0x27
+          C @(0x5B) 0x25
           Start-Sleep -Seconds 2
           C @(0x5B) 0x5A
           Start-Sleep -Seconds 3
           & C:\rec\shot.ps1 C:\rec\s5_wide.png
           T 0x1B
           Start-Sleep -Seconds 1
-          Rect mspaint 260 220 700 600
+          Rect notepad 300 240 620 520
           Start-Sleep -Seconds 2
-          (New-Object -ComObject WScript.Shell).AppActivate($mp.Id) | Out-Null
+          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
           Start-Sleep -Milliseconds 700
           C @(0x5B) 0x5A
           Start-Sleep -Seconds 3
           & C:\rec\shot.ps1 C:\rec\s5_narrow.png
           T 0x1B
-          Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 70 -ErrorAction SilentlyContinue
+          Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 80 -ErrorAction SilentlyContinue
           exit 0
       - name: commit captures
         if: ${{ always() }}
