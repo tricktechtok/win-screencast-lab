@@ -80,43 +80,77 @@ jobs:
           "fx applied" | Out-File C:\rec\fx.txt
           Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' | Out-File C:\rec\fx.txt -Append
           Start-Process notepad -ArgumentList 'C:\Users\Public\Documents\My Work\Team notes.txt'; Start-Sleep -Seconds 3
-          Start-Process mspaint -ArgumentList 'C:\Windows\Web\Wallpaper\Windows\img0.jpg'; Start-Sleep -Seconds 4
+          Start-Process mspaint -ArgumentList 'C:\Windows\Web\Wallpaper\Windows\img0.jpg'; Start-Sleep -Seconds 7
+          T 0x0D
+          Start-Sleep -Seconds 2
+          T 0x1B
+          Start-Sleep -Seconds 1
+          Start-Process explorer -ArgumentList 'C:\Users\Public\Documents\My Work'; Start-Sleep -Seconds 4
+          Start-Process charmap; Start-Sleep -Seconds 4
           HideConsoles
           $np = Get-Process notepad | Select-Object -First 1
           $mp = Get-Process mspaint | Select-Object -First 1
+          $ex = Get-Process explorer | Where-Object { $_.MainWindowTitle -ne '' } | Select-Object -First 1
+          $cm = Get-Process charmap | Select-Object -First 1
+          & C:\rec\shot.ps1 C:\rec\f_open.png
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','110','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot1_four.mp4' -PassThru -NoNewWindow | Out-Null
+          Start-Sleep -Seconds 3
+          C @(0x5B) 0x5A
+          Start-Sleep -Seconds 3
+          & C:\rec\shot.ps1 C:\rec\s1_picker.png
+          T 0x1B
+          Start-Sleep -Seconds 1
           (New-Object -ComObject WScript.Shell).AppActivate($np.Id) | Out-Null
           Start-Sleep -Milliseconds 900
           C @(0x5B) 0x25
+          Start-Sleep -Milliseconds 700
+          C @(0x5B) 0x26
           Start-Sleep -Seconds 2
           (New-Object -ComObject WScript.Shell).AppActivate($mp.Id) | Out-Null
           Start-Sleep -Milliseconds 900
           C @(0x5B) 0x27
-          Start-Sleep -Seconds 3
-          MoveTo 960 700 900
+          Start-Sleep -Milliseconds 700
+          C @(0x5B) 0x26
           Start-Sleep -Seconds 2
-          & C:\rec\shot.ps1 C:\rec\s2_base.png
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','55','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot2_snapgroup.mp4' -PassThru -NoNewWindow | Out-Null
+          & C:\rec\shot.ps1 C:\rec\s1_two.png
+          (New-Object -ComObject WScript.Shell).AppActivate($ex.Id) | Out-Null
+          Start-Sleep -Milliseconds 900
+          C @(0x5B) 0x25
+          Start-Sleep -Milliseconds 700
+          C @(0x5B) 0x28
+          Start-Sleep -Seconds 2
+          & C:\rec\shot.ps1 C:\rec\s1_three.png
+          (New-Object -ComObject WScript.Shell).AppActivate($cm.Id) | Out-Null
+          Start-Sleep -Milliseconds 900
+          C @(0x5B) 0x27
+          Start-Sleep -Milliseconds 700
+          C @(0x5B) 0x28
           Start-Sleep -Seconds 3
-          foreach ($x in 997,1035,1090,1117,1157,1183,1210) {
-            MoveTo $x 1058 150
-            Start-Sleep -Milliseconds 2200
-            & C:\rec\shot.ps1 ("C:\rec\hov_$x.png")
-          }
-          MoveTo 1090 1058 150
-          Start-Sleep -Milliseconds 1500
-          Click
+          MoveTo 960 620 900
+          Start-Sleep -Seconds 8
+          & C:\rec\shot.ps1 C:\rec\s1_final.png
+          Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 130 -ErrorAction SilentlyContinue
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','45','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot3_divider.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\s2_after.png
+          MoveTo 958 500 700
+          Start-Sleep -Milliseconds 600
+          [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
+          Start-Sleep -Milliseconds 400
+          MoveTo 1250 500 1600
+          Start-Sleep -Milliseconds 500
+          [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
+          Start-Sleep -Seconds 2
+          & C:\rec\shot.ps1 C:\rec\s3_right.png
+          MoveTo 1248 500 600
+          Start-Sleep -Milliseconds 400
+          [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
+          Start-Sleep -Milliseconds 400
+          MoveTo 720 500 1600
+          Start-Sleep -Milliseconds 500
+          [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
+          Start-Sleep -Seconds 2
+          & C:\rec\shot.ps1 C:\rec\s3_left.png
           Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue
-          $reg = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects').VisualFXSetting
-          $mask = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').UserPreferencesMask -join ','
-          $peek = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\DWM' -ErrorAction SilentlyContinue).EnableAeroPeek
-          $build = (Get-CimInstance Win32_OperatingSystem).Caption
-          $txt = "VisualFXSetting=$reg`r`nUserPreferencesMask=$mask`r`nEnableAeroPeek=$peek`r`n$build`r`nHover test done - see hov_*.png"
-          Set-Content 'C:\Users\Public\Documents\My Work\Settings.txt' $txt
-          Start-Process notepad -ArgumentList 'C:\Users\Public\Documents\My Work\Settings.txt'
-          Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\fx_check.png
           exit 0
       - name: commit captures
         if: ${{ always() }}
