@@ -79,6 +79,12 @@ jobs:
           Start-Sleep -Seconds 5
           "fx applied" | Out-File C:\rec\fx.txt
           Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' | Out-File C:\rec\fx.txt -Append
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public class WR { [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, Rt, B; }
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r); }
+'@
           Start-Process notepad -ArgumentList 'C:\Users\Public\Documents\My Work\Team notes.txt'; Start-Sleep -Seconds 3
           Start-Process mspaint -ArgumentList 'C:\Windows\Web\Wallpaper\Windows\img0.jpg'; Start-Sleep -Seconds 7
           T 0x0D
@@ -93,69 +99,45 @@ jobs:
           $np2 = $nps | Select-Object -Last 1
           $mp = Get-Process mspaint | Select-Object -First 1
           $ex = Get-Process explorer | Where-Object { $_.MainWindowTitle -ne '' } | Select-Object -First 1
-          & C:\rec\shot.ps1 C:\rec\g_open.png
-          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
-          Start-Sleep -Milliseconds 900
-          C @(0x5B) 0x25
-          Start-Sleep -Seconds 2
-          (New-Object -ComObject WScript.Shell).AppActivate($mp.Id) | Out-Null
-          Start-Sleep -Milliseconds 900
-          C @(0x5B) 0x27
+          & C:\rec\shot.ps1 C:\rec\h_open.png
+          function DragSnap($proc, [int]$cx, [int]$cy) {
+            (New-Object -ComObject WScript.Shell).AppActivate($proc.Id) | Out-Null
+            Start-Sleep -Milliseconds 900
+            $h = $proc.MainWindowHandle
+            $r = New-Object WR+R
+            [WR]::GetWindowRect($h, [ref]$r) | Out-Null
+            $px = [int](($r.L + $r.Rt) / 2)
+            $py = [int]($r.T + 14)
+            MoveTo $px $py 800
+            Start-Sleep -Milliseconds 500
+            [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 500
+            MoveTo ($px + 30) ($py + 30) 500
+            Start-Sleep -Milliseconds 400
+            MoveTo $cx $cy 1800
+            Start-Sleep -Milliseconds 900
+            [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
+            Start-Sleep -Seconds 2
+          }
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','95','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot1_four.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\g_halves.png
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','45','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot3_divider.mp4' -PassThru -NoNewWindow | Out-Null
+          C @(0x5B) 0x5A
           Start-Sleep -Seconds 3
-          MoveTo 966 500 900
-          Start-Sleep -Milliseconds 700
-          [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
-          Start-Sleep -Milliseconds 500
-          MoveTo 975 500 400
-          Start-Sleep -Milliseconds 400
-          MoveTo 1250 500 2000
-          Start-Sleep -Milliseconds 600
-          [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
-          Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\s3_right.png
-          MoveTo 1248 500 700
-          Start-Sleep -Milliseconds 500
-          [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
-          Start-Sleep -Milliseconds 500
-          MoveTo 1238 500 400
-          Start-Sleep -Milliseconds 400
-          MoveTo 720 500 2000
-          Start-Sleep -Milliseconds 600
-          [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
-          Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\s3_left.png
-          Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','75','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot1_four.mp4' -PassThru -NoNewWindow | Out-Null
-          Start-Sleep -Seconds 3
-          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
-          Start-Sleep -Milliseconds 900
-          C @(0x5B) 0x26
-          Start-Sleep -Seconds 2
-          (New-Object -ComObject WScript.Shell).AppActivate($mp.Id) | Out-Null
-          Start-Sleep -Milliseconds 900
-          C @(0x5B) 0x26
-          Start-Sleep -Seconds 2
-          & C:\rec\shot.ps1 C:\rec\g_two_up.png
-          (New-Object -ComObject WScript.Shell).AppActivate($ex.Id) | Out-Null
-          Start-Sleep -Milliseconds 900
-          C @(0x5B) 0x25
-          Start-Sleep -Milliseconds 800
-          C @(0x5B) 0x28
-          Start-Sleep -Seconds 2
-          & C:\rec\shot.ps1 C:\rec\g_three.png
-          (New-Object -ComObject WScript.Shell).AppActivate($np2.Id) | Out-Null
-          Start-Sleep -Milliseconds 900
-          C @(0x5B) 0x27
-          Start-Sleep -Milliseconds 800
-          C @(0x5B) 0x28
-          Start-Sleep -Seconds 3
-          MoveTo 960 620 900
-          Start-Sleep -Seconds 8
-          & C:\rec\shot.ps1 C:\rec\g_four.png
-          Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 100 -ErrorAction SilentlyContinue
+          & C:\rec\shot.ps1 C:\rec\h_picker.png
+          T 0x1B
+          Start-Sleep -Seconds 1
+          DragSnap $np1 60 60
+          & C:\rec\shot.ps1 C:\rec\h_zone1.png
+          DragSnap $mp 1860 60
+          & C:\rec\shot.ps1 C:\rec\h_zone2.png
+          DragSnap $ex 60 1020
+          & C:\rec\shot.ps1 C:\rec\h_zone3.png
+          DragSnap $np2 1860 1020
+          & C:\rec\shot.ps1 C:\rec\h_zone4.png
+          MoveTo 960 560 900
+          Start-Sleep -Seconds 10
+          & C:\rec\shot.ps1 C:\rec\h_final.png
+          Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 120 -ErrorAction SilentlyContinue
           exit 0
       - name: commit captures
         if: ${{ always() }}
