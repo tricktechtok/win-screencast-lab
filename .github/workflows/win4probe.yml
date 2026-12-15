@@ -82,55 +82,46 @@ jobs:
           HideConsoles
           Focus 'notepad'
           Start-Sleep -Seconds 1
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','70','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot1_four.mp4' -PassThru -NoNewWindow | Out-Null
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','80','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot1_four.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 3
           C @(0x5B) 0x5A
           Start-Sleep -Seconds 3
           & C:\rec\shot.ps1 C:\rec\s1_picker.png
-          MoveTo 1500 300 1200
+          T 0x1B
+          Start-Sleep -Seconds 1
+          (New-Object -ComObject WScript.Shell).AppActivate('Team notes.txt - Notepad') | Out-Null
+          Start-Sleep -Milliseconds 900
+          C @(0x5B) 0x25
+          C @(0x5B) 0x26
           Start-Sleep -Seconds 2
-          T 0x27
-          Start-Sleep -Milliseconds 1200
-          T 0x28
-          Start-Sleep -Milliseconds 1200
-          T 0x0D
+          (New-Object -ComObject WScript.Shell).AppActivate('img0.jpg - Paint') | Out-Null
+          Start-Sleep -Milliseconds 900
+          C @(0x5B) 0x27
+          C @(0x5B) 0x26
+          Start-Sleep -Seconds 2
+          & C:\rec\shot.ps1 C:\rec\s1_two.png
+          (New-Object -ComObject WScript.Shell).AppActivate('My Work') | Out-Null
+          Start-Sleep -Milliseconds 900
+          C @(0x5B) 0x25
+          C @(0x5B) 0x28
+          Start-Sleep -Seconds 2
+          (New-Object -ComObject WScript.Shell).AppActivate('Character Map') | Out-Null
+          Start-Sleep -Milliseconds 900
+          C @(0x5B) 0x27
+          C @(0x5B) 0x28
           Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\s1_zone1.png
-          MoveTo 1440 270 1300
-          Start-Sleep -Seconds 1
-          Click
-          Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\s1_zone2.png
-          MoveTo 480 810 1500
-          Start-Sleep -Seconds 1
-          Click
-          Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\s1_zone3.png
-          MoveTo 1440 810 1500
-          Start-Sleep -Seconds 1
-          Click
-          Start-Sleep -Seconds 3
-          MoveTo 960 540 1400
-          Start-Sleep -Seconds 8
+          MoveTo 960 540 1500
+          Start-Sleep -Seconds 7
           & C:\rec\shot.ps1 C:\rec\s1_final.png
           Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','45','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot2_snapgroup.mp4' -PassThru -NoNewWindow | Out-Null
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','60','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\shot2_snapgroup.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 3
-          MoveTo 760 1055 1500
-          Start-Sleep -Seconds 2
-          MoveTo 820 1055 900
-          Start-Sleep -Seconds 2
-          MoveTo 880 1055 900
-          Start-Sleep -Seconds 2
-          MoveTo 940 1055 900
-          Start-Sleep -Seconds 2
-          MoveTo 1000 1055 900
-          Start-Sleep -Seconds 2
-          MoveTo 1060 1055 900
-          Start-Sleep -Seconds 2
+          foreach ($x in 640,700,760,820,880,940,1000,1060,1120,1180) {
+            MoveTo $x 1062 500
+            Start-Sleep -Milliseconds 1400
+          }
           & C:\rec\shot.ps1 C:\rec\s2_hover.png
-          MoveTo 900 900 1200
-          Start-Sleep -Seconds 2
+          Start-Sleep -Seconds 1
           Click
           Start-Sleep -Seconds 4
           & C:\rec\shot.ps1 C:\rec\s2_after.png
