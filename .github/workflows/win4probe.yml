@@ -25,6 +25,12 @@ jobs:
           taskkill /IM LiveCaptions.exe /F 2>&1 | Out-Null
           New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Force | Out-Null
           Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name HideIcons -Value 1 -Type DWord
+          New-Item -ItemType Directory -Force C:\Users\Public\Documents\Projects | Out-Null
+          New-Item -ItemType Directory -Force C:\Users\Public\Documents\Screenshots | Out-Null
+          Set-Content C:\Users\Public\Documents\Team notes.txt 'Weekly plan and meeting notes.'
+          Set-Content C:\Users\Public\Documents\Budget.txt 'Monthly figures.'
+          Set-Content C:\Users\Public\Documents\Ideas.txt 'Video ideas for the channel.'
+          Set-Content C:\Users\Public\Documents\Projects\roadmap.txt 'Roadmap.'
           Add-Type -TypeDefinition @'
           using System;
           using System.Runtime.InteropServices;
@@ -40,7 +46,7 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $bmp = New-Object System.Drawing.Bitmap 1920,1080
           $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $br = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.Point 0,0), (New-Object System.Drawing.Point 1920,1080), ([System.Drawing.Color]::FromArgb(16,26,44)), ([System.Drawing.Color]::FromArgb(38,68,104))
+          $br = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.Point 0,0), (New-Object System.Drawing.Point 1920,1080), ([System.Drawing.Color]::FromArgb(16,26,44)), ([System.Drawing.Color]::FromArgb(44,78,118))
           $g.FillRectangle($br,0,0,1920,1080); $g.Dispose(); $bmp.Save('C:\rec\wall.png'); $bmp.Dispose()
           [KK]::SystemParametersInfo(20,0,'C:\rec\wall.png',3) | Out-Null
           Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
@@ -61,9 +67,9 @@ jobs:
           }
           $patch = New-Object System.Windows.Forms.Form
           $patch.FormBorderStyle = 'None'; $patch.StartPosition = 'Manual'
-          $patch.Location = New-Object System.Drawing.Point 1450,930
-          $patch.Size = New-Object System.Drawing.Size 470,80
-          $patch.BackColor = [System.Drawing.Color]::FromArgb(20,34,58)
+          $patch.Location = New-Object System.Drawing.Point 1430,1005
+          $patch.Size = New-Object System.Drawing.Size 490,75
+          $patch.BackColor = [System.Drawing.Color]::FromArgb(42,74,112)
           $patch.TopMost = $true; $patch.ShowInTaskbar = $false
           $patch.Show()
           Start-Sleep -Seconds 1
@@ -71,15 +77,15 @@ jobs:
           HideConsoles
           Start-Process notepad; Start-Sleep -Seconds 2
           Start-Process mspaint; Start-Sleep -Seconds 3
-          Start-Process explorer -ArgumentList 'C:\Windows'; Start-Sleep -Seconds 4
+          Start-Process explorer -ArgumentList 'C:\Users\Public\Documents'; Start-Sleep -Seconds 4
+          Start-Process control; Start-Sleep -Seconds 4
           HideConsoles
-          Place 'notepad' 300 200 1300 640
+          & C:\rec\shot.ps1 C:\rec\pre_check.png
+          Place 'notepad' 300 200 1300 620
           Focus 'notepad'
           C @(0x11) 0xBB
           C @(0x11) 0xBB
-          C @(0x11) 0xBB
-          Start-Sleep -Seconds 1
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','75','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w25_snap.mp4' -PassThru -NoNewWindow | Out-Null
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','78','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w25_snap.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 3
           MoveTo 1569 190 1600
           Start-Sleep -Seconds 3
@@ -109,42 +115,60 @@ jobs:
           C @(0x5B) 0x27
           C @(0x5B) 0x26
           Start-Sleep -Seconds 2
+          Focus 'control'
+          MoveTo 800 400 1000
+          Click
+          Start-Sleep -Seconds 1
+          C @(0x5B) 0x27
+          C @(0x5B) 0x28
+          Start-Sleep -Seconds 2
           Focus 'notepad'
           C @(0x5B) 0x25
           C @(0x5B) 0x26
           Start-Sleep -Seconds 2
-          MoveTo 960 980 1200
-          Start-Sleep -Seconds 6
+          MoveTo 960 1000 1400
+          Start-Sleep -Seconds 7
           Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue
           & C:\rec\shot.ps1 C:\rec\w25_final.png
           HideConsoles
           Focus 'notepad'
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','70','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w20_desktops.mp4' -PassThru -NoNewWindow | Out-Null
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','80','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w20_desktops.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 3
           C @(0x5B) 0x09
           Start-Sleep -Seconds 4
-          MoveTo 500 600 1400
+          MoveTo 480 620 1500
+          Start-Sleep -Seconds 2
+          RClick
+          Start-Sleep -Seconds 2
+          & C:\rec\shot.ps1 C:\rec\w20_menu.png
+          MoveTo 520 650 700
+          Start-Sleep -Milliseconds 800
+          Click
+          Start-Sleep -Seconds 2
+          (New-Object -ComObject WScript.Shell).SendKeys('Work')
+          Start-Sleep -Seconds 1
+          T 0x0D
           Start-Sleep -Seconds 2
           T 0x1B
-          Start-Sleep -Seconds 1
+          Start-Sleep -Seconds 2
           C @(0x5B,0xA2) 0x44
           Start-Sleep -Seconds 3
           C @(0x5B) 0x09
           Start-Sleep -Seconds 4
-          MoveTo 620 600 1400
+          MoveTo 780 620 1500
           Start-Sleep -Seconds 2
           RClick
-          Start-Sleep -Seconds 3
-          T 0x1B
-          Start-Sleep -Seconds 1
-          T 0x1B
           Start-Sleep -Seconds 2
+          MoveTo 830 700 800
+          Start-Sleep -Milliseconds 800
+          Click
+          Start-Sleep -Seconds 4
           C @(0x5B,0xA2) 0x73
           Start-Sleep -Seconds 3
           C @(0x5B) 0x09
           Start-Sleep -Seconds 4
-          MoveTo 960 980 1200
-          Start-Sleep -Seconds 3
+          MoveTo 960 1000 1200
+          Start-Sleep -Seconds 4
           Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue
           & C:\rec\shot.ps1 C:\rec\w20_final.png
           Get-ChildItem C:\rec\*.png,C:\rec\*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\pnglist.txt -Append
