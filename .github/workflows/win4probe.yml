@@ -163,6 +163,7 @@ jobs:
             SnapZone $np2 960 0 960 1040
             LogR 'np1_half' (RectOf $np1)
             LogR 'np2_half' (RectOf $np2)
+          }
           "=== setup ===" | Out-File C:\rec\rects.txt
           Start-Sleep -Seconds 3
           KillDlg
