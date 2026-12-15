@@ -80,7 +80,7 @@ jobs:
           Start-Sleep -Seconds 1
           Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','55','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w25_snap.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 3
-          MoveTo 891 16 1400
+          C @(0x5B) 0x5A
           Start-Sleep -Seconds 4
           & C:\rec\shot.ps1 C:\rec\flyout_a.png
           MoveTo 830 90 900
