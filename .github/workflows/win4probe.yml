@@ -88,9 +88,7 @@ jobs:
           Rect 'explorer' 0 540 960 540
           Rect 'charmap' 960 540 960 540
           Start-Sleep -Seconds 1
-          & C:
-ec\shot.ps1 C:
-ec\pre_quad.png
+          & C:\rec\shot.ps1 C:\rec\pre_quad.png
           Rect 'notepad' 300 200 1300 620
           Focus 'notepad'
           Start-Sleep -Seconds 1
