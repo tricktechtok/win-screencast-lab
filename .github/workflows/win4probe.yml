@@ -150,102 +150,56 @@ jobs:
             Start-Sleep -Milliseconds 500
           }
           function Halves {
-            SnapZone $np1 0 0 960 1040
-            SnapZone $np2 960 0 960 1040
+            DragSnap $np1 8 540
+            DragSnap $np2 1912 540
             LogR 'np1_half' (RectOf $np1)
             LogR 'np2_half' (RectOf $np2)
           }
-          "=== setup ===" | Out-File C:\rec\rects.txt
-          Start-Sleep -Seconds 3
-          KillDlg
-          KillDlg
-          LogTitles
-          & C:\rec\shot.ps1 C:\rec\t_start.png
-
-          "=== shot1 ===" | Out-File C:\rec\rects.txt -Append
-          DragSnap $ex 1860 1020
-          $r = RectOf $ex; LogR 'ex' $r
-          if ($r.L -gt 1000 -or $r.T -gt 560 -or $r.B -lt 1020) { SnapZone $ex 960 540 960 500; LogR 'ex_forced' (RectOf $ex) }
-          KillDlg
-          Rec 'shot1_four.mp4' 42
-          DragSnap $np1 60 60
-          $r = RectOf $np1; LogR 'np1' $r
-          if ($r.L -gt 140 -or $r.T -gt 140 -or $r.Rt -gt 1010 -or $r.B -gt 620) { SnapZone $np1 0 0 960 540 }
-          DragSnap $mp 1860 60
-          $r = RectOf $mp; LogR 'mp' $r
-          if ($r.L -lt 900 -or $r.T -gt 140 -or $r.Rt -lt 1880) { SnapZone $mp 960 0 960 540 }
-          DragSnap $np2 60 1020
-          $r = RectOf $np2; LogR 'np2' $r
-          if ($r.L -gt 140 -or $r.T -lt 500 -or $r.B -lt 1020) { SnapZone $np2 0 540 960 500 }
-          KillDlg
-          & C:\rec\shot.ps1 C:\rec\t_grid.png
-          Start-Sleep -Seconds 12
-          StopRec
-          & C:\rec\shot.ps1 C:\rec\t_grid_end.png
-          LogR 'grid_np1' (RectOf $np1)
-          LogR 'grid_mp' (RectOf $mp)
-          LogR 'grid_np2' (RectOf $np2)
-          LogR 'grid_ex' (RectOf $ex)
-
-          "=== shot4 ===" | Out-File C:\rec\rects.txt -Append
-          foreach ($pp in @($mp,$np2)) { $hh=$pp.MainWindowHandle; if ($hh -ne [IntPtr]::Zero) { [KK]::ShowWindow($hh,6) | Out-Null } }
+          "=== shot3 clean-room ===" | Out-File C:\rec\rects.txt
+          foreach ($pp in @($mp,$ex)) { $hh=$pp.MainWindowHandle; if ($hh -ne [IntPtr]::Zero) { [DL]::ShowWindow($hh,6) | Out-Null } }
           Start-Sleep -Seconds 2
           KillDlg
-          Rec 'shot4_edges.mp4' 40
-          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
-          Start-Sleep -Milliseconds 900
-          C @(0x5B) 0x25
-          Start-Sleep -Milliseconds 900
-          C @(0x5B) 0x27
-          Start-Sleep -Seconds 2
-          LogR 'np1_right4' (RectOf $np1)
-          & C:\rec\shot.ps1 C:\rec\t_right.png
-          $r = RectOf $np1
-          $px = [int](($r.L + $r.Rt) / 2); $py = [int]($r.T + 14)
-          MoveTo $px $py 900
-          Start-Sleep -Milliseconds 800
-          [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
-          Start-Sleep -Milliseconds 700
-          MoveTo ($px - 20) ($py + 20) 500
-          Start-Sleep -Milliseconds 400
-          MoveTo 700 6 2200
-          Start-Sleep -Milliseconds 1600
-          & C:\rec\shot.ps1 C:\rec\t_preview.png
-          Start-Sleep -Milliseconds 400
-          [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
-          Start-Sleep -Seconds 5
-          & C:\rec\shot.ps1 C:\rec\t_after.png
-          LogR 'np1_after4' (RectOf $np1)
-          StopRec
-
-          "=== shot5 ===" | Out-File C:\rec\rects.txt -Append
-          KillDlg
-          Rec 'shot5_picker.mp4' 34
-          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
-          Start-Sleep -Milliseconds 900
-          SnapZone $np1 180 170 780 620
-          Start-Sleep -Seconds 2
-          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
-          Start-Sleep -Milliseconds 800
-          C @(0x5B) 0x5A
-          Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\t_wide.png
-          T 0x1B
-          Start-Sleep -Seconds 1
-          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
-          Start-Sleep -Milliseconds 800
-          SnapZone $np1 320 250 560 520
-          Start-Sleep -Seconds 2
-          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
-          Start-Sleep -Milliseconds 800
-          C @(0x5B) 0x5A
-          Start-Sleep -Seconds 3
-          & C:\rec\shot.ps1 C:\rec\t_narrow.png
-          T 0x1B
-          Start-Sleep -Seconds 1
-          StopRec
-          LogTitles
+          Halves
+          & C:\rec\shot.ps1 C:\rec\s_halves.png
+          foreach ($k in 1..3) {
+            Halves
+            (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
+            Start-Sleep -Milliseconds 900
+            KillDlg
+            Rec "shot3_try$k.mp4" 30
+            MoveTo 959 540 800
+            Start-Sleep -Milliseconds 800
+            [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 600
+            MoveTo 962 540 500
+            Start-Sleep -Milliseconds 500
+            MoveTo 1150 540 2400
+            Start-Sleep -Milliseconds 800
+            [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
+            Start-Sleep -Seconds 2
+            & C:\rec\shot.ps1 C:\rec\s_try${k}_right.png
+            LogR "try${k}_right_np1" (RectOf $np1)
+            LogR "try${k}_right_np2" (RectOf $np2)
+            MoveTo 1150 540 800
+            Start-Sleep -Milliseconds 700
+            [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 600
+            MoveTo 1147 540 500
+            Start-Sleep -Milliseconds 400
+            MoveTo 820 540 2400
+            Start-Sleep -Milliseconds 800
+            [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
+            Start-Sleep -Seconds 2
+            & C:\rec\shot.ps1 C:\rec\s_try${k}_left.png
+            LogR "try${k}_left_np1" (RectOf $np1)
+            LogR "try${k}_left_np2" (RectOf $np2)
+            Start-Sleep -Seconds 1
+            StopRec
+            Start-Sleep -Seconds 2
+          }
           Get-ChildItem C:\rec\*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\rects.txt -Append
+          exit 0
+
       - name: commit captures
         if: ${{ always() }}
         shell: pwsh
