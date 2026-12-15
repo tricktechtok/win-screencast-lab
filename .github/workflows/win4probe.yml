@@ -57,8 +57,7 @@ jobs:
           Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name Wallpaper -Value 'C:\rec\wall.png'
           Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name WallpaperStyle -Value '10'
           Set-ItemProperty 'HKCU:\Control Panel\Desktop' DragFullWindows '1' -Type String
-          $spi = [KK]::SystemParametersInfo(38,1,$null,3)
-          "spi_dragfull=$spi" | Out-File C:\rec\rects.txt -Append
+          [KK]::SystemParametersInfo(38,1,$null,3) | Out-Null
           Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 3
           Start-Process explorer
@@ -178,41 +177,46 @@ jobs:
           $r = RectOf $ex; LogR 'ex' $r
           if ($r.L -gt 1000 -or $r.T -gt 560 -or $r.B -lt 1020) { SnapZone $ex 960 540 960 500; LogR 'ex_forced' (RectOf $ex) }
 
-          "=== takeA snap assist ===" | Out-File C:\rec\rects.txt -Append
-          SnapZone $np1 180 170 780 620
-          Start-Sleep -Seconds 2
+          "=== takeA snap assist (win+left then thumbnail) ===" | Out-File C:\rec\rects.txt -Append
           KillDlg
-          Rec 'shotA_assist.mp4' 46
+          Rec 'shotA_assist.mp4' 30
           (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
           Start-Sleep -Milliseconds 900
-          C @(0x5B) 0x5A
-          Start-Sleep -Seconds 2
-          & C:\rec\shot.ps1 C:\rec\w_picker.png
-          T 0x28
-          Start-Sleep -Milliseconds 600
-          T 0x0D
+          C @(0x5B) 0x25
           Start-Sleep -Seconds 3
           & C:\rec\shot.ps1 C:\rec\w_assist1.png
-          LogR 'np1_tl' (RectOf $np1)
-          MoveTo 1440 260 800
-          Start-Sleep -Milliseconds 600
+          LogR 'np1_leftA' (RectOf $np1)
+          MoveTo 1440 270 900
+          Start-Sleep -Milliseconds 700
           Click
-          Start-Sleep -Seconds 2
+          Start-Sleep -Seconds 3
           & C:\rec\shot.ps1 C:\rec\w_assist2.png
-          MoveTo 480 780 800
-          Start-Sleep -Milliseconds 600
-          Click
-          Start-Sleep -Seconds 2
-          & C:\rec\shot.ps1 C:\rec\w_assist3.png
-          MoveTo 1440 780 800
-          Start-Sleep -Milliseconds 600
-          Click
-          Start-Sleep -Seconds 2
-          & C:\rec\shot.ps1 C:\rec\w_assist4.png
-          Start-Sleep -Seconds 6
+          Start-Sleep -Seconds 4
           & C:\rec\shot.ps1 C:\rec\w_grid.png
           StopRec
-          LogR 'ex_end' (RectOf $ex)
+          LogR 'np1_afterA' (RectOf $np1)
+          LogR 'np2_afterA' (RectOf $np2)
+
+          "=== takeA2 same gesture again ===" | Out-File C:\rec\rects.txt -Append
+          SnapZone $np2 200 200 700 500
+          Start-Sleep -Seconds 1
+          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
+          Start-Sleep -Milliseconds 900
+          C @(0x5B) 0x27
+          Start-Sleep -Milliseconds 800
+          C @(0x5B) 0x25
+          Start-Sleep -Seconds 3
+          KillDlg
+          Rec 'shotA2_assist.mp4' 30
+          & C:\rec\shot.ps1 C:\rec\w_a2_1.png
+          MoveTo 1440 270 900
+          Start-Sleep -Milliseconds 700
+          Click
+          Start-Sleep -Seconds 3
+          & C:\rec\shot.ps1 C:\rec\w_a2_2.png
+          Start-Sleep -Seconds 4
+          & C:\rec\shot.ps1 C:\rec\w_a2_grid.png
+          StopRec
 
           "=== takeB divider ===" | Out-File C:\rec\rects.txt -Append
           foreach ($pp in @($ex,$mp)) { $hh=$pp.MainWindowHandle; if ($hh -ne [IntPtr]::Zero) { [KK]::ShowWindow($hh,6) | Out-Null } }
@@ -256,27 +260,6 @@ jobs:
           StopRec
           LogR 'np1_after' (RectOf $np1)
           LogR 'np2_after' (RectOf $np2)
-          "=== takeC scripted resize ===" | Out-File C:\rec\rects.txt -Append
-          foreach ($pp in @($ex,$mp)) { $hh=$pp.MainWindowHandle; if ($hh -ne [IntPtr]::Zero) { [KK]::ShowWindow($hh,6) | Out-Null } }
-          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
-          Start-Sleep -Milliseconds 900
-          C @(0x5B) 0x25
-          Start-Sleep -Milliseconds 900
-          (New-Object -ComObject WScript.Shell).AppActivate($np2.Id) | Out-Null
-          Start-Sleep -Milliseconds 900
-          C @(0x5B) 0x27
-          Start-Sleep -Seconds 2
-          KillDlg
-          Rec 'shotC_scripted.mp4' 26
-          MoveTo 960 540 700
-          Start-Sleep -Milliseconds 600
-          $h1 = $np1.MainWindowHandle; $h2 = $np2.MainWindowHandle
-          for ($i=0; $i -le 40; $i++) { $x=[int](960 + 280*($i/40)); [KK]::SetWindowPos($h1,[IntPtr]::Zero,0,0,$x,1040,0x0040)|Out-Null; [KK]::SetWindowPos($h2,[IntPtr]::Zero,$x,0,(1920-$x),1040,0x0040)|Out-Null; Start-Sleep -Milliseconds 60 }
-          Start-Sleep -Milliseconds 500
-          for ($i=40; $i -ge 0; $i--) { $x=[int](960 + 280*($i/40)); [KK]::SetWindowPos($h1,[IntPtr]::Zero,0,0,$x,1040,0x0040)|Out-Null; [KK]::SetWindowPos($h2,[IntPtr]::Zero,$x,0,(1920-$x),1040,0x0040)|Out-Null; Start-Sleep -Milliseconds 60 }
-          Start-Sleep -Seconds 2
-          & C:\rec\shot.ps1 C:\rec\w_scripted.png
-          StopRec
           Get-ChildItem C:\rec\*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\rects.txt -Append
           exit 0
 
