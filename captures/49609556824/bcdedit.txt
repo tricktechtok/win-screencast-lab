@@ -1,0 +1,3 @@
+Invalid command line switch: /encodedCommand
+Run "bcdedit /?" for command line assistance.
+The parameter is incorrect.
