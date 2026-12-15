@@ -53,6 +53,9 @@ jobs:
           $g.FillRectangle($br,0,0,1920,1080); $g.Dispose(); $bmp.Save('C:\rec\wall.png'); $bmp.Dispose()
           [KK]::SystemParametersInfo(20,0,'C:\rec\wall.png',3) | Out-Null
           Start-Sleep -Seconds 2
+          New-Item -Path 'HKCU:\Control Panel\Desktop' -Force | Out-Null
+          Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name LogPixels -Value 144 -Type DWord
+          Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name Win8DpiScaling -Value 1 -Type DWord
           (New-Object -ComObject Shell.Application).MinimizeAll()
           Start-Sleep -Seconds 1
           HideConsoles
@@ -61,13 +64,13 @@ jobs:
           Start-Process explorer -ArgumentList 'C:\Windows'; Start-Sleep -Seconds 3
           Start-Process control; Start-Sleep -Seconds 4
           HideConsoles
-          Place 'notepad' 160 120 1180 720
-          Place 'mspaint' 260 200 1100 640
-          Place 'explorer' 360 280 1100 620
-          Place 'control' 460 340 1000 600
+          Place 'notepad' 260 140 1400 800
+          Place 'mspaint' 300 180 1320 760
+          Place 'explorer' 340 220 1300 740
+          Place 'control' 380 260 1240 700
           Focus 'notepad'
           HideConsoles
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','42','-c:v','libx264','-preset','veryfast','-crf','22','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w25_snap.mp4' -PassThru -NoNewWindow | Out-Null
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','105','-c:v','libx264','-preset','veryfast','-crf','22','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w25_snap.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 2
           MoveTo 1311 136 1400
           Start-Sleep -Seconds 3
@@ -105,7 +108,7 @@ jobs:
           & C:\rec\shot.ps1 C:\rec\w25_final.png
           HideConsoles
           Focus 'notepad'
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','40','-c:v','libx264','-preset','veryfast','-crf','22','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w20_desktops.mp4' -PassThru -NoNewWindow | Out-Null
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','105','-c:v','libx264','-preset','veryfast','-crf','22','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w20_desktops.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 2
           MoveTo 100 1050 900
           Start-Sleep -Seconds 1
@@ -148,4 +151,4 @@ jobs:
           git config user.email tricktechtok@users.noreply.github.com
           git add captures
           git commit -m "captures ${{ github.run_id }}"
-          if ($LASTEXITCODE -eq 0) { git push } else { "no commit" }
+          if ($LASTEXITCODE -eq 0) { git pull --rebase --autostash; git push } else { "no commit" }
