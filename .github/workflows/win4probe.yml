@@ -22,14 +22,13 @@ jobs:
           New-Item -ItemType Directory -Force C:\rec | Out-Null
           Copy-Item scripts\*.ps1 C:\rec\ -ErrorAction SilentlyContinue
           powershell -ExecutionPolicy Bypass -File scripts\set-res.ps1
-          cmd /c "bcdedit /enum {current}" 2>&1 | Out-File C:\rec\bcdedit.txt -Encoding utf8
           taskkill /IM LiveCaptions.exe /F 2>&1 | Out-Null
           Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name HideIcons -Value 1 -Type DWord
           $work = 'C:\Users\Public\Documents\My Work'
           New-Item -ItemType Directory -Force $work | Out-Null
           New-Item -ItemType Directory -Force "$work\Screenshots" | Out-Null
           Set-Content "$work\Team notes.txt" "Weekly plan`r`n`r`nMonday - review the new layout for the channel.`r`nTuesday - record the first two clips and check the audio.`r`nWednesday - edit and send for review.`r`nThursday - publish and answer the comments.`r`nFriday - plan next week and update the calendar."
-          Set-Content "$work\Budget.txt" "Month      Planned    Actual`r`nJanuary     12000     11450`r`nFebruary    13500     13890`r`nMarch       14000     13210"
+          Set-Content "$work\Budget.txt" "Month      Planned    Actual`r`nJanuary     12000     11450`r`nFebruary    13500     13890"
           Set-Content "$work\Roadmap.txt" "Q1 - finish the Windows series.`r`nQ2 - launch the shorts channel."
           Add-Type -TypeDefinition @'
           using System;
@@ -46,7 +45,7 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $bmp = New-Object System.Drawing.Bitmap 1920,1080
           $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $br = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.Point 0,0), (New-Object System.Drawing.Point 1920,1080), ([System.Drawing.Color]::FromArgb(20,32,52)), ([System.Drawing.Color]::FromArgb(48,84,124))
+          $br = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.Point 0,0), (New-Object System.Drawing.Point 1920,1080), ([System.Drawing.Color]::FromArgb(22,34,54)), ([System.Drawing.Color]::FromArgb(52,88,128))
           $g.FillRectangle($br,0,0,1920,1080); $g.Dispose(); $bmp.Save('C:\rec\wall.png'); $bmp.Dispose()
           Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name Wallpaper -Value 'C:\rec\wall.png'
           Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name WallpaperStyle -Value '10'
@@ -75,58 +74,39 @@ jobs:
           Start-Process explorer -ArgumentList 'C:\Users\Public\Documents\My Work'; Start-Sleep -Seconds 4
           Start-Process charmap; Start-Sleep -Seconds 4
           HideConsoles
-          $patch = New-Object System.Windows.Forms.Form
-          $patch.FormBorderStyle = 'None'; $patch.StartPosition = 'Manual'
-          $patch.Location = New-Object System.Drawing.Point 1420,1000
-          $patch.Size = New-Object System.Drawing.Size 500,80
-          $patch.BackColor = [System.Drawing.Color]::FromArgb(48,84,124)
-          $patch.TopMost = $true; $patch.ShowInTaskbar = $false
-          $patch.Show()
-          Start-Sleep -Seconds 1
-          Rect 'notepad' 0 0 960 540
-          Rect 'mspaint' 960 0 960 540
-          Rect 'explorer' 0 540 960 540
-          Rect 'charmap' 960 540 960 540
-          Start-Sleep -Seconds 1
-          & C:\rec\shot.ps1 C:\rec\pre_quad.png
           Rect 'notepad' 300 200 1300 620
           Focus 'notepad'
           Start-Sleep -Seconds 1
-          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','72','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w25_snap.mp4' -PassThru -NoNewWindow | Out-Null
+          Start-Process ffmpeg -ArgumentList '-y','-loglevel','warning','-f','gdigrab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i','desktop','-t','75','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','C:\rec\w25_snap.mp4' -PassThru -NoNewWindow | Out-Null
           Start-Sleep -Seconds 3
-          MoveTo 1531 216 1600
+          MoveTo 1531 216 1700
           Start-Sleep -Seconds 3
-          MoveTo 1460 320 900
+          MoveTo 1460 330 1000
           Start-Sleep -Seconds 2
           T 0x27
-          Start-Sleep -Milliseconds 1200
+          Start-Sleep -Milliseconds 1300
           T 0x28
-          Start-Sleep -Milliseconds 1200
+          Start-Sleep -Milliseconds 1300
           T 0x0D
           Start-Sleep -Seconds 3
-          Rect 'notepad' 0 0 960 540
-          Rect 'mspaint' 960 0 960 540
-          Rect 'explorer' 0 540 960 540
-          Rect 'charmap' 960 540 960 540
+          & C:\rec\shot.ps1 C:\rec\after_pick.png
+          MoveTo 1440 270 1300
           Start-Sleep -Seconds 1
-          Rect 'notepad' 0 0 960 540
-          Rect 'mspaint' 960 0 960 540
-          Rect 'explorer' 0 540 960 540
-          Rect 'charmap' 960 540 960 540
+          Click
+          Start-Sleep -Seconds 2
+          MoveTo 480 810 1500
           Start-Sleep -Seconds 1
-          [KK]::SetWindowPos($patch.Handle, [IntPtr](-1), 1420, 1000, 500, 80, 0x0010) | Out-Null
-          MoveTo 480 280 1300
+          Click
+          Start-Sleep -Seconds 2
+          MoveTo 1440 810 1500
           Start-Sleep -Seconds 1
-          MoveTo 1440 280 1400
-          Start-Sleep -Seconds 1
-          MoveTo 480 800 1400
-          Start-Sleep -Seconds 1
-          MoveTo 1440 800 1400
+          Click
+          Start-Sleep -Seconds 3
+          MoveTo 960 540 1200
           Start-Sleep -Seconds 8
           & C:\rec\shot.ps1 C:\rec\w25_final.png
           Get-Process ffmpeg -ErrorAction SilentlyContinue | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue
-          & C:\rec\shot.ps1 C:\rec\w25_end.png
-          Get-ChildItem C:\rec\*.png,C:\rec\*.mp4,C:\rec\*.txt | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\pnglist.txt -Append
+          Get-ChildItem C:\rec\*.png,C:\rec\*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\pnglist.txt -Append
           exit 0
       - name: commit captures
         if: ${{ always() }}
@@ -136,7 +116,6 @@ jobs:
           New-Item -ItemType Directory -Force captures\${{ github.run_id }} | Out-Null
           Copy-Item C:\rec\*.png "captures\${{ github.run_id }}\" -ErrorAction SilentlyContinue
           Copy-Item C:\rec\*.mp4 "captures\${{ github.run_id }}\" -ErrorAction SilentlyContinue
-          Copy-Item C:\rec\bcdedit.txt "captures\${{ github.run_id }}\" -ErrorAction SilentlyContinue
           git config user.name tricktechtok
           git config user.email tricktechtok@users.noreply.github.com
           git add captures
