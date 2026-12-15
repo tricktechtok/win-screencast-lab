@@ -187,10 +187,10 @@ jobs:
           C @(0x5B) 0x5A
           Start-Sleep -Seconds 2
           & C:\rec\shot.ps1 C:\rec\w_picker.png
-          MoveTo 772 323 700
-          Start-Sleep -Milliseconds 500
-          Click
-          Start-Sleep -Seconds 2
+          T 0x28
+          Start-Sleep -Milliseconds 600
+          T 0x0D
+          Start-Sleep -Seconds 3
           & C:\rec\shot.ps1 C:\rec\w_assist1.png
           LogR 'np1_tl' (RectOf $np1)
           MoveTo 1440 260 800
