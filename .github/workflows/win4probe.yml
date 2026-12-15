@@ -25,12 +25,14 @@ jobs:
           taskkill /IM LiveCaptions.exe /F 2>&1 | Out-Null
           New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Force | Out-Null
           Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name HideIcons -Value 1 -Type DWord
-          New-Item -ItemType Directory -Force C:\Users\Public\Documents\Projects | Out-Null
-          New-Item -ItemType Directory -Force C:\Users\Public\Documents\Screenshots | Out-Null
-          Set-Content C:\Users\Public\Documents\Team notes.txt 'Weekly plan and meeting notes.'
-          Set-Content C:\Users\Public\Documents\Budget.txt 'Monthly figures.'
-          Set-Content C:\Users\Public\Documents\Ideas.txt 'Video ideas for the channel.'
-          Set-Content C:\Users\Public\Documents\Projects\roadmap.txt 'Roadmap.'
+          $work = 'C:\Users\Public\Documents\My Work'
+          New-Item -ItemType Directory -Force $work | Out-Null
+          New-Item -ItemType Directory -Force "$work\Screenshots" | Out-Null
+          Set-Content "$work\Team notes.txt" "Weekly plan`r`n`r`nMonday - review the new layout for the channel.`r`nTuesday - record the first two clips and check the audio.`r`nWednesday - edit and send for review.`r`nThursday - publish and answer the comments.`r`nFriday - plan next week and update the calendar."
+          Set-Content "$work\Budget.txt" "Month      Planned    Actual`r`nJanuary     12000     11450`r`nFebruary    13500     13890`r`nMarch       14000     13210`r`nApril       15000     15640`r`nMay         15000     14780"
+          Set-Content "$work\Roadmap.txt" "Q1 - finish the Windows series and the Android series.`r`nQ2 - launch the shorts channel and the newsletter.`r`nQ3 - second camera and the new studio light."
+          try { Invoke-WebRequest -Uri 'https://picsum.photos/1400/900' -OutFile "$work\Holiday.jpg" -MaximumRedirection 5 -TimeoutSec 40 } catch { "photo failed" | Out-File C:\rec\notes.txt -Append }
+          try { Invoke-WebRequest -Uri 'https://www.orimi.com/pdf-test.pdf' -OutFile "$work\Report.pdf" -TimeoutSec 40 } catch { "pdf failed" | Out-File C:\rec\notes.txt -Append }
           Add-Type -TypeDefinition @'
           using System;
           using System.Runtime.InteropServices;
@@ -75,10 +77,10 @@ jobs:
           Start-Sleep -Seconds 1
           (New-Object -ComObject Shell.Application).MinimizeAll()
           HideConsoles
-          Start-Process notepad; Start-Sleep -Seconds 2
-          Start-Process mspaint; Start-Sleep -Seconds 3
-          Start-Process explorer -ArgumentList 'C:\Users\Public\Documents'; Start-Sleep -Seconds 4
-          Start-Process control; Start-Sleep -Seconds 4
+          Start-Process notepad -ArgumentList 'C:\Users\Public\Documents\My Work\Team notes.txt'; Start-Sleep -Seconds 3
+          Start-Process mspaint -ArgumentList 'C:\Users\Public\Documents\My Work\Holiday.jpg'; Start-Sleep -Seconds 4
+          Start-Process explorer -ArgumentList 'C:\Users\Public\Documents\My Work'; Start-Sleep -Seconds 4
+          Start-Process msedge -ArgumentList 'C:\Users\Public\Documents\My Work\Report.pdf'; Start-Sleep -Seconds 8
           HideConsoles
           & C:\rec\shot.ps1 C:\rec\pre_check.png
           Place 'notepad' 300 200 1300 620
@@ -115,7 +117,7 @@ jobs:
           C @(0x5B) 0x27
           C @(0x5B) 0x26
           Start-Sleep -Seconds 2
-          Focus 'control'
+          Focus 'msedge'
           MoveTo 800 400 1000
           Click
           Start-Sleep -Seconds 1
