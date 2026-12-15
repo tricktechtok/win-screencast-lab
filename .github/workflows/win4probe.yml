@@ -150,53 +150,98 @@ jobs:
             Start-Sleep -Milliseconds 500
           }
           function Halves {
-            DragSnap $np1 8 540
-            DragSnap $np2 1912 540
+            SnapZone $np1 0 0 960 1040
+            SnapZone $np2 960 0 960 1040
             LogR 'np1_half' (RectOf $np1)
             LogR 'np2_half' (RectOf $np2)
-          }
-          "=== shot3 clean-room ===" | Out-File C:\rec\rects.txt
-          foreach ($pp in @($mp,$ex)) { $hh=$pp.MainWindowHandle; if ($hh -ne [IntPtr]::Zero) { [DL]::ShowWindow($hh,6) | Out-Null } }
+          "=== setup ===" | Out-File C:\rec\rects.txt
+          Start-Sleep -Seconds 3
+          KillDlg
+          T 0x1B
+          KillDlg
+          & C:\rec\shot.ps1 C:\rec\w_start.png
+          DragSnap $ex 1860 1020
+          $r = RectOf $ex; LogR 'ex' $r
+          if ($r.L -gt 1000 -or $r.T -gt 560 -or $r.B -lt 1020) { SnapZone $ex 960 540 960 500; LogR 'ex_forced' (RectOf $ex) }
+
+          "=== takeA snap assist ===" | Out-File C:\rec\rects.txt -Append
+          SnapZone $np1 180 170 780 620
           Start-Sleep -Seconds 2
           KillDlg
-          Halves
-          & C:\rec\shot.ps1 C:\rec\s_halves.png
-          foreach ($k in 1..3) {
-            Halves
-            (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
-            Start-Sleep -Milliseconds 900
-            KillDlg
-            Rec "shot3_try$k.mp4" 30
-            MoveTo 959 540 800
-            Start-Sleep -Milliseconds 800
-            [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
-            Start-Sleep -Milliseconds 600
-            MoveTo 962 540 500
-            Start-Sleep -Milliseconds 500
-            MoveTo 1150 540 2400
-            Start-Sleep -Milliseconds 800
-            [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
-            Start-Sleep -Seconds 2
-            & C:\rec\shot.ps1 C:\rec\s_try${k}_right.png
-            LogR "try${k}_right_np1" (RectOf $np1)
-            LogR "try${k}_right_np2" (RectOf $np2)
-            MoveTo 1150 540 800
-            Start-Sleep -Milliseconds 700
-            [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
-            Start-Sleep -Milliseconds 600
-            MoveTo 1147 540 500
-            Start-Sleep -Milliseconds 400
-            MoveTo 820 540 2400
-            Start-Sleep -Milliseconds 800
-            [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
-            Start-Sleep -Seconds 2
-            & C:\rec\shot.ps1 C:\rec\s_try${k}_left.png
-            LogR "try${k}_left_np1" (RectOf $np1)
-            LogR "try${k}_left_np2" (RectOf $np2)
-            Start-Sleep -Seconds 1
-            StopRec
-            Start-Sleep -Seconds 2
-          }
+          Rec 'shotA_assist.mp4' 46
+          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
+          Start-Sleep -Milliseconds 900
+          C @(0x5B) 0x5A
+          Start-Sleep -Seconds 2
+          & C:\rec\shot.ps1 C:\rec\w_picker.png
+          MoveTo 772 323 700
+          Start-Sleep -Milliseconds 500
+          Click
+          Start-Sleep -Seconds 2
+          & C:\rec\shot.ps1 C:\rec\w_assist1.png
+          LogR 'np1_tl' (RectOf $np1)
+          MoveTo 1440 260 800
+          Start-Sleep -Milliseconds 600
+          Click
+          Start-Sleep -Seconds 2
+          & C:\rec\shot.ps1 C:\rec\w_assist2.png
+          MoveTo 480 780 800
+          Start-Sleep -Milliseconds 600
+          Click
+          Start-Sleep -Seconds 2
+          & C:\rec\shot.ps1 C:\rec\w_assist3.png
+          MoveTo 1440 780 800
+          Start-Sleep -Milliseconds 600
+          Click
+          Start-Sleep -Seconds 2
+          & C:\rec\shot.ps1 C:\rec\w_assist4.png
+          Start-Sleep -Seconds 6
+          & C:\rec\shot.ps1 C:\rec\w_grid.png
+          StopRec
+          LogR 'ex_end' (RectOf $ex)
+
+          "=== takeB divider ===" | Out-File C:\rec\rects.txt -Append
+          foreach ($pp in @($ex,$mp)) { $hh=$pp.MainWindowHandle; if ($hh -ne [IntPtr]::Zero) { [KK]::ShowWindow($hh,6) | Out-Null } }
+          Start-Sleep -Seconds 2
+          (New-Object -ComObject WScript.Shell).AppActivate($np1.Id) | Out-Null
+          Start-Sleep -Milliseconds 900
+          C @(0x5B) 0x25
+          Start-Sleep -Milliseconds 900
+          (New-Object -ComObject WScript.Shell).AppActivate($np2.Id) | Out-Null
+          Start-Sleep -Milliseconds 900
+          C @(0x5B) 0x27
+          Start-Sleep -Seconds 2
+          LogR 'np1_L' (RectOf $np1)
+          LogR 'np2_R' (RectOf $np2)
+          KillDlg
+          & C:\rec\shot.ps1 C:\rec\w_halves.png
+          Rec 'shotB_divider.mp4' 34
+          MoveTo 959 540 900
+          Start-Sleep -Milliseconds 900
+          [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
+          Start-Sleep -Milliseconds 600
+          MoveTo 963 540 600
+          Start-Sleep -Milliseconds 500
+          MoveTo 1250 540 3000
+          Start-Sleep -Milliseconds 900
+          [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
+          Start-Sleep -Seconds 1
+          & C:\rec\shot.ps1 C:\rec\w_div_right.png
+          MoveTo 1250 540 800
+          Start-Sleep -Milliseconds 700
+          [KK]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)
+          Start-Sleep -Milliseconds 600
+          MoveTo 1246 540 600
+          Start-Sleep -Milliseconds 500
+          MoveTo 700 540 3000
+          Start-Sleep -Milliseconds 900
+          [KK]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)
+          Start-Sleep -Seconds 1
+          & C:\rec\shot.ps1 C:\rec\w_div_left.png
+          Start-Sleep -Seconds 2
+          StopRec
+          LogR 'np1_after' (RectOf $np1)
+          LogR 'np2_after' (RectOf $np2)
           Get-ChildItem C:\rec\*.mp4 | ForEach-Object { "$($_.Name) $($_.Length)" } | Out-File C:\rec\rects.txt -Append
           exit 0
 
